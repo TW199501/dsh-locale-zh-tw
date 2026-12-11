@@ -1,4 +1,6 @@
-# 繁體中文介面（繁體中文語言包）
+# 繁體中文介面（DeepSeek Harness 語言包）
+
+[![check](https://github.com/TW199501/dsh-locale-zh-tw/actions/workflows/check.yml/badge.svg)](https://github.com/TW199501/dsh-locale-zh-tw/actions/workflows/check.yml)
 
 把 DeepSeek Harness 桌面版的介面加入 **繁體中文（台灣）**，在原本的英文與簡體中文之外多一個可選語言。
 安裝後，在 **設定 → 一般 → 語言** 選擇「繁體中文」即可切換；所有畫面、面板、對話框立即更新，不需要重新載入頁面。
@@ -13,8 +15,6 @@
 
 ### 方式 A：從 GitHub 安裝（推薦）
 
-先把這個目錄推到 GitHub（`TW199501/dsh-locale-zh-tw`），然後任選一種：
-
 - **圖形介面**：外掛頁（側邊欄 Plugins）→ **新增外掛** → 在「包名或地址」貼上
   `https://github.com/TW199501/dsh-locale-zh-tw`
 - **命令列**：
@@ -23,9 +23,9 @@
   dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.2.2-rc.5
   ```
 
-  省略 `#<tag>` 會安裝 `main` 的最新內容；帶 tag 則固定在那個 DSH 版本對應的譯文。
+  帶 tag 會固定在那個 DSH 版本對應的譯文；省略 `#<tag>` 則跟 `main` 的最新內容（`main` 只從 `release` 快轉，兩者內容一致）。
 
-  建議釘住 commit，避免之後推送的內容改變你安裝到的東西：
+  想完全固定也可以釘 commit：
 
   ```sh
   dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#<40 字元 commit>
@@ -45,8 +45,8 @@ dsh plugin --profile desktop add /absolute/path/to/zh-tw-locale
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 local-zh-tw-locale-1.0.0.tgz（內容由 package.json 的 files 決定；本機實測 48 KB）
-dsh plugin --profile desktop add ./<產生的檔名>.tgz
+pnpm pack            # 產生 dsh-locale-zh-tw-<版本>.tgz（內容由 package.json 的 files 決定；約 49 KB）
+dsh plugin --profile desktop add ./dsh-locale-zh-tw-<版本>.tgz
 ```
 
 ## 使用
@@ -58,9 +58,15 @@ dsh plugin --profile desktop add ./<產生的檔名>.tgz
 
 ## 更新
 
-- 以分支／標籤安裝：先 `dsh plugin --profile desktop remove dsh-locale-zh-tw`，再用新的 ref 重新安裝。
-- 以完整 40 字元 commit 安裝：外掛頁的該項目會提供「更新」，可換到你指定的新 commit；也可以移除後重裝。
-- 更新 DSH 後若出現未翻譯的新詞條，介面仍會顯示簡體中文；要補譯請見「重新產生」。
+- **換到新版本**：先移除再安裝新的 tag。
+
+  ```sh
+  dsh plugin --profile desktop remove dsh-locale-zh-tw
+  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v<新版本>
+  ```
+
+- 以完整 40 字元 commit 安裝時，外掛頁的該項目會提供「更新」，可換到指定的新 commit。
+- DSH 升級後若出現未翻譯的新詞條，介面仍會顯示簡體中文；要補譯請見「重新產生」。
 
 ## 移除
 
@@ -73,25 +79,67 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 ## 限制
 
 - **只翻譯介面**。Agent 的回覆語言由對話內容與系統提示決定，本語言包不影響它；若需要 Agent 一律用繁體中文，請改 Agent 預設（preset）的指示。
-- 詞條取自產生當時的 DSH 版本（0.2.2-rc.5 的介面詞條）。DSH 升級後新增的詞條未收錄時會回退簡體。
+- 詞條取自產生當時的 DSH 版本（`0.2.2-rc.5` 的介面詞條）。DSH 升級後新增的詞條未收錄時會回退簡體。
+
+## 目錄結構
+
+| 路徑 | 說明 |
+|---|---|
+| `client.js` | 語言包本體：註冊 `zh-TW` 與 66 個命名空間的字典（已預先打包，安裝時不需建置） |
+| `index.js`、`cordis.patch.yml` | Host 半與 bundle 層；Host 半不做事，文案都在 `client.js` |
+| `locale/*.json` | 外掛管理頁的顯示文字（`en`、`zh`、`zh-TW`） |
+| `icon.svg` | 外掛清單圖示 |
+| `tools/` | 字典產生器與驗證腳本，**不會被打包**給使用者 |
+| `BRANCHING.md` | 分支規範（elf-team-rule 第 3 種：自有專案） |
+| `.github/workflows/check.yml` | CI：語法、字典結構、註冊契約、打包內容、SVG、tag 對應 |
 
 ## 重新產生（DSH 升級後補譯）
 
 `client.js` 的字典是由已安裝的 DSH 介面詞條產生：解析每個 `ctx.locale.register(...)` 的命名空間與簡體詞條，再以 OpenCC（cn→twp 台灣正體）轉換並套用台灣用語表（外掛、設定、檔案、逾時、核准、儲存、唯讀、相依、串流…）。
 
-產生器就在 repo 的 `tools/`（[tools/README.md](tools/README.md)）：它會讀取已安裝 DSH 的介面詞條、轉換並輸出 `client.js`，並把執行中的 DSH 版本寫進 `package.json` 的 `version`（所以升版不用手改，重跑產生器就會跟著 DSH 走）。`tools/` 只存在於 repo，`package.json` 的 `files` 沒有列出它，所以安裝這個外掛的人不會下載到產生器。重新產生後只要把 `client.js` 換掉即可，`package.json` 版本號建議同步提升。
+產生器在 `tools/`（[tools/README.md](tools/README.md)），它會把執行中的 DSH 版本寫進 `package.json` 的 `version` 與 `client.js` 的註解，所以升版不用手改。完整指令：
+
+```sh
+cd tools
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" node extract.mjs
+node build-pack.mjs && node convert.mjs && node generate.mjs
+cd .. && node tools/verify-bundle.mjs && node tools/check-client.mjs
+```
+
+改完後照下面的「分支與發佈」走 PR，合併後打 `v<package.json 版本>`。
+
+## 分支與發佈
+
+本 repo 依 elf-team-rule **第 3 種（自有專案）** 運作，詳見 [BRANCHING.md](BRANCHING.md)：
+
+- `main`：主庫，只從 `release` 快轉，不在上面提交。
+- `dev`：整合分支，只接受開發分支的 PR 合併。
+- `release`：唯一的穩定版，只從測過的 `dev` 快轉。
+- 開發分支：`feat/*`、`fix/*`、`docs/*`、`chore/*`、`test/*`，從 `dev` 開出。
+
+貢獻流程：從 `dev` 開分支 → push → 對 `dev` 開 PR → 維護者合併 → 快轉 `release` 與 `main`。
+
+發佈：
+
+```sh
+node tools/release.mjs --dry-run   # 確認會打哪個 tag
+node tools/release.mjs             # 驗證後建立 v<package.json 版本>
+git push origin release            # 先 release
+git push origin main               # 再 main（快轉）
+git push origin v<版本>            # 最後 tag
+```
 
 ## 開發與驗證
 
 ```sh
-node tools/verify-bundle.mjs    # manifest／patch／locale metadata／icon／字典結構
-node tools/check-client.mjs     # 在樁環境實際呼叫 apply(ctx)，驗證註冊契約
-node tools/check-pack.mjs       # 確認打包內容正好是執行期檔案（tools/、.github/ 不會混進去）
-node --check client.js
+node --check client.js             # 語法
+node tools/verify-bundle.mjs       # manifest／patch／locale metadata／icon／字典結構
+node tools/check-client.mjs        # 在樁環境實際呼叫 apply(ctx)，驗證註冊契約
+node tools/check-pack.mjs          # 打包內容正好是執行期檔案（tools/、.github/ 不會混進去）
 node tools/release.mjs --dry-run   # 版本／tag 對應檢查（不建立 tag）
 ```
 
-`.github/workflows/check.yml` 在 push 與 pull request 時執行以上檢查，另加 SVG 的 XML 解析，所以壞掉的 JSON、空字串、不平衡的佔位符或漏打包的檔案都會被 CI 擋下。
+CI 在 `main`／`dev` 的 push、pull request 與 `v*` tag 時執行以上檢查，另加 SVG 的 XML 解析；推送 `v*` tag 時再驗證 tag 與 `package.json` 版本一致。壞掉的 JSON、空字串、不平衡的佔位符、漏打包的檔案或打錯的 tag 都會被擋下。
 
 ## 授權與致謝
 

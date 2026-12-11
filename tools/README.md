@@ -55,8 +55,12 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 ```sh
 node tools/release.mjs --dry-run   # 先看會打哪個 tag
 node tools/release.mjs             # 驗證後建立 tag（工作區需乾淨）
-git push origin main v<版本>       # 推送；本機受 elf-team-rule 保護的 repo 需 ELF_ALLOW
+git push origin release            # 先快轉 release
+git push origin main               # 再快轉 main（release → main 符合規範，不需 ELF_ALLOW）
+git push origin v<版本>            # 最後推 tag
 ```
+
+改動請走開發分支並對 `dev` 開 PR（見 [BRANCHING.md](../BRANCHING.md)），不要在 `main`、`release` 上提交。
 
 CI 在推送 `v*` tag 時會跑 `release.mjs --check`，tag 與 `package.json` 版本不一致就失敗。
 
