@@ -67,7 +67,7 @@ if (checkMode) {
     if (existing === head) {
       console.log(`release: tag ${expectedTag} already points at HEAD`)
     } else if (released) {
-      console.log(`release: ${expectedTag} was already released on ${existing.slice(0, 8)}; regenerate for a newer DSH version to cut a new release`)
+      console.log(`release: ${expectedTag} was already released on ${existing.slice(0, 8)}; regenerate (or --bump-revision) to cut a new release`)
     } else {
       fail(`tag ${expectedTag} exists on ${existing.slice(0, 8)} but is not an ancestor of HEAD ${head.slice(0, 8)}`)
     }
