@@ -57,14 +57,29 @@ if (checkMode) {
   const head = git('rev-parse', 'HEAD')
 
   if (existing !== '') {
-    if (existing !== head) fail(`tag ${expectedTag} already exists on ${existing.slice(0, 8)}, not on HEAD ${head.slice(0, 8)}`)
-    else console.log(`release: tag ${expectedTag} already points at HEAD`)
+    let released = false
+    try {
+      git('merge-base', '--is-ancestor', existing, head)
+      released = true
+    } catch {
+      released = false
+    }
+    if (existing === head) {
+      console.log(`release: tag ${expectedTag} already points at HEAD`)
+    } else if (released) {
+      console.log(`release: ${expectedTag} was already released on ${existing.slice(0, 8)}; regenerate for a newer DSH version to cut a new release`)
+    } else {
+      fail(`tag ${expectedTag} exists on ${existing.slice(0, 8)} but is not an ancestor of HEAD ${head.slice(0, 8)}`)
+    }
   } else if (dryRun) {
     console.log(`release (dry run): would create ${expectedTag} on ${head.slice(0, 8)}`)
   } else {
     git('tag', '-a', expectedTag, '-m', `${expectedTag} — zh-TW interface dictionary for DeepSeek Harness ${version}`)
     console.log(`release: created ${expectedTag}`)
-    console.log(`release: push with  git push origin main ${expectedTag}`)
+    console.log('release: publish with')
+    console.log('  git push origin release')
+    console.log('  git push origin main')
+    console.log(`  git push origin ${expectedTag}`)
   }
 }
 
