@@ -47,6 +47,9 @@ if (revisionFlag !== undefined) {
 }
 const version = revision === 0 ? harness.version : `${harness.version}-${revision}`
 
+const metaPath = path.join(here, 'out/meta-zh-tw.json')
+const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
+
 const original = new Map()
 for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
   original.set(entry.ns, entry.dict)
@@ -128,11 +131,17 @@ const clientSource = `/**
  * DICTIONARIES is generated from the dictionaries of DeepSeek Harness
  * ${harness.version}; this bundle is version ${version}; entries whose
  * Traditional form equals the Simplified one are omitted.
+ *
+ * HOST_TEXT covers text that ships with each package instead of a namespace
+ * dictionary: built-in plugin titles and descriptions arrive as English plus
+ * Simplified Chinese maps, so they are translated after resolveText picks the
+ * Simplified entry.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',
   factory() {
     const DICTIONARIES = ${JSON.stringify(dictionaries, null, 0)}
+    const HOST_TEXT = ${JSON.stringify(hostText, null, 0)}
     const LOCALE_ID = 'zh-TW'
     return {
       inject: ['locale'],
@@ -147,6 +156,20 @@ window.__ModuleLoader__.load({
             \`zh-tw-locale: \${namespace}\`,
           )
         }
+        // Package metadata (built-in plugin cards, plugin rows) resolves through
+        // resolveText, whose maps carry no zh-TW entry. Translate the resolved
+        // Simplified string while this locale is active, and restore on unload.
+        ctx.effect(() => {
+          const locale = ctx.locale
+          const previous = locale.resolveText
+          locale.resolveText = text => {
+            const resolved = previous.call(locale, text)
+            if (typeof text === 'string') return resolved
+            if (locale.getSnapshot().active !== LOCALE_ID) return resolved
+            return HOST_TEXT[resolved] ?? resolved
+          }
+          return () => { locale.resolveText = previous }
+        }, 'zh-tw-locale: package text')
       },
     }
   },
@@ -193,4 +216,5 @@ write('icon.svg', `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" x
 console.log('package:', packageDir)
 console.log('version:', version, revision === 0 ? '' : `(harness ${harness.version} + revision ${revision})`)
 console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
+console.log('package text:', Object.keys(hostText).length, 'translated strings')
 console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)

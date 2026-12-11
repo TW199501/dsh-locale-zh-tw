@@ -58,6 +58,25 @@ fs.writeFileSync(
 )
 console.log('harness:', harness.name, harness.version)
 
+// Built-in plugins publish their titles and descriptions through each package's
+// own locale files, so their text reaches the UI as English + Simplified only.
+// Collect the Simplified strings so the bundle can translate them for zh-TW.
+const packageText = new Set()
+for (const pkg of fs.readdirSync(scoped)) {
+  let parsed
+  try {
+    parsed = JSON.parse(fs.readFileSync(path.join(scoped, pkg, 'locale', 'zh.json'), 'utf8'))
+  } catch {
+    continue
+  }
+  for (const field of ['title', 'description']) {
+    const value = parsed?.meta?.[field]
+    if (typeof value === 'string' && value.trim() !== '') packageText.add(value)
+  }
+}
+fs.writeFileSync(path.join(outDir, 'meta-zh.json'), `${JSON.stringify([...packageText], null, 2)}\n`)
+console.log('package text strings:', packageText.size)
+
 let mirrored = 0
 for (const pkg of packages) mirrored += mirrorPackage(pkg)
 // The one value-bearing bare import used by a dictionary module.

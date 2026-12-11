@@ -127,7 +127,9 @@ if (exists('client.js')) {
 
   const marker = 'const DICTIONARIES = '
   const start = client.indexOf(marker)
-  const end = client.indexOf('\n    const LOCALE_ID', start)
+  const end = [client.indexOf('\n    const HOST_TEXT', start), client.indexOf('\n    const LOCALE_ID', start)]
+    .filter(index => index > start)
+    .sort((left, right) => left - right)[0] ?? -1
   if (start < 0 || end < 0) fail('client.js: DICTIONARIES literal not found')
   else {
     let dictionaries
@@ -166,6 +168,31 @@ if (exists('client.js')) {
       console.log(`dictionaries: ${namespaces.length} namespaces, ${entries} entries`)
     }
   }
+
+  // Package text: built-in plugin titles and descriptions translated after resolveText.
+  const hostMarker = 'const HOST_TEXT = '
+  const hostStart = client.indexOf(hostMarker)
+  const hostEnd = client.indexOf('\n    const LOCALE_ID', hostStart)
+  if (hostStart < 0 || hostEnd < 0) fail('client.js: HOST_TEXT literal not found')
+  else {
+    let hostText
+    try {
+      hostText = JSON.parse(client.slice(hostStart + hostMarker.length, hostEnd))
+    } catch (error) {
+      fail(`client.js: HOST_TEXT is not valid JSON: ${error.message}`)
+    }
+    if (hostText) {
+      const pairs = Object.entries(hostText)
+      if (pairs.length < 100) fail(`client.js: only ${pairs.length} package-text entries (expected at least 100)`)
+      for (const [key, value] of pairs) {
+        if (typeof value !== 'string') fail(`client.js: package text for ${JSON.stringify(key).slice(0, 40)} is not a string`)
+        else if (key === value) fail(`client.js: package text entry is unchanged: ${JSON.stringify(key).slice(0, 40)}`)
+        else if (/[\u200B\uFEFF]/u.test(value)) fail(`client.js: package text for ${JSON.stringify(key).slice(0, 40)} contains a zero-width space or BOM`)
+      }
+      console.log(`package text: ${pairs.length} translated strings`)
+    }
+  }
+  if (!client.includes('resolveText')) fail('client.js: no resolveText wrapper for package text')
 
   try {
     // Parse-only: never executes the module body.

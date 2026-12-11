@@ -1,6 +1,6 @@
 {
   "name": "dsh-locale-zh-tw",
-  "version": "0.2.2-rc.5",
+  "version": "0.2.2-rc.5-1",
   "private": true,
   "type": "module",
   "description": "Traditional Chinese (Taiwan) interface language for DeepSeek Harness 0.2.2-rc.5.",
