@@ -88,6 +88,7 @@ node tools/verify-bundle.mjs    # manifest／patch／locale metadata／icon／�
 node tools/check-client.mjs     # 在樁環境實際呼叫 apply(ctx)，驗證註冊契約
 node tools/check-pack.mjs       # 確認打包內容正好是執行期檔案（tools/、.github/ 不會混進去）
 node --check client.js
+node tools/release.mjs --dry-run   # 版本／tag 對應檢查（不建立 tag）
 ```
 
 `.github/workflows/check.yml` 在 push 與 pull request 時執行以上檢查，另加 SVG 的 XML 解析，所以壞掉的 JSON、空字串、不平衡的佔位符或漏打包的檔案都會被 CI 擋下。

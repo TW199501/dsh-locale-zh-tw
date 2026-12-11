@@ -46,6 +46,19 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 | `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
 | `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值 |
 | `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典形狀與佔位符 |
+| `release.mjs` | 發佈輔助：驗證後建立 `v<package.json 版本>`（版本＝產生當時的 DSH 版本）；`--check` 供 CI 驗證 tag 與版本一致 |
+
+## 發佈流程
+
+版本號不用手改：重跑 1→4 步後 `package.json` 的 `version` 就是執行中的 DSH 版本。發佈時：
+
+```sh
+node tools/release.mjs --dry-run   # 先看會打哪個 tag
+node tools/release.mjs             # 驗證後建立 tag（工作區需乾淨）
+git push origin main v<版本>       # 推送；本機受 elf-team-rule 保護的 repo 需 ELF_ALLOW
+```
+
+CI 在推送 `v*` tag 時會跑 `release.mjs --check`，tag 與 `package.json` 版本不一致就失敗。
 
 ## 維護提示
 

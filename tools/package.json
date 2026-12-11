@@ -10,7 +10,8 @@
     "pack": "node build-pack.mjs",
     "convert": "node convert.mjs",
     "generate": "node generate.mjs",
-    "check": "node check-client.mjs && node verify-bundle.mjs"
+    "check": "node check-client.mjs && node verify-bundle.mjs",
+    "release": "node release.mjs"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
