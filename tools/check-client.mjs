@@ -1,6 +1,7 @@
 /**
  * Load the built Client half in a stub module-loader environment and assert the
- * registration contract the Client locale service enforces.
+ * registration contract the Client locale service enforces, including the
+ * package-text wrapper over resolveText.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -25,14 +26,24 @@ Function(source)()
 const LOCALE_ID_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u
 const registered = new Map()
 const languages = []
+const disposers = []
 const catalogue = new Map([['en', { id: 'en' }], ['zh', { id: 'zh', fallback: 'en' }]])
 const failures = []
+const active = { locale: 'zh-TW' }
+
+// The shipped resolveText: maps carry English and Simplified Chinese only.
+const resolveText = text => (typeof text === 'string' ? text : text.zh ?? text.en)
+const originalResolveText = resolveText
 
 const ctx = {
   effect(fn) {
-    return fn()
+    const dispose = fn()
+    disposers.push(dispose)
+    return dispose
   },
   locale: {
+    resolveText,
+    getSnapshot: () => ({ active: active.locale }),
     addLanguage(input) {
       if (!LOCALE_ID_PATTERN.test(input.id)) failures.push(`bad id ${input.id}`)
       const key = input.id.toLowerCase()
@@ -63,13 +74,52 @@ if (!module.inject?.includes('locale')) failures.push('missing locale injection'
 
 module.apply(ctx)
 
+// --- package text ------------------------------------------------------------
+const marker = 'const HOST_TEXT = '
+const start = source.indexOf(marker)
+const end = source.indexOf('\n    const LOCALE_ID', start)
+let hostText = {}
+if (start < 0 || end < 0) failures.push('client.js: HOST_TEXT literal not found')
+else {
+  try {
+    hostText = JSON.parse(source.slice(start + marker.length, end))
+  } catch (error) {
+    failures.push(`client.js: HOST_TEXT is not valid JSON: ${error.message}`)
+  }
+}
+const entries = Object.entries(hostText)
+if (entries.length === 0) failures.push('client.js: HOST_TEXT has no entries')
+for (const [key, value] of entries) {
+  if (typeof key !== 'string' || typeof value !== 'string') failures.push('client.js: HOST_TEXT entry is not a string pair')
+  if (key === value) failures.push(`client.js: HOST_TEXT maps an unchanged string: ${key.slice(0, 30)}`)
+}
+
+if (ctx.locale.resolveText === originalResolveText) failures.push('resolveText was not wrapped')
+if (entries.length > 0) {
+  const [zh, tw] = entries[0]
+  const translated = ctx.locale.resolveText({ en: 'placeholder', zh })
+  if (translated !== tw) failures.push(`resolveText did not translate package text (got ${translated})`)
+  const literal = 'plain literal'
+  if (ctx.locale.resolveText(literal) !== literal) failures.push('resolveText altered a literal string')
+  active.locale = 'zh'
+  if (ctx.locale.resolveText({ en: 'placeholder', zh }) !== zh) failures.push('resolveText translated outside zh-TW')
+  active.locale = 'zh-TW'
+}
+
 console.log('module id:', module.id)
 console.log('languages:', JSON.stringify(languages))
 console.log('namespaces registered:', registered.size)
 console.log('keys registered:', [...registered.values()].reduce((n, d) => n + Object.keys(d).length, 0))
+console.log('package text entries:', entries.length)
 console.log('failures:', failures.length)
 for (const failure of failures.slice(0, 20)) console.log('  ', failure)
 
-// Apply twice through a fresh context: the disposer path must not throw either.
-module.apply(ctx)
-console.log('second apply failures:', failures.length)
+// Disposing must restore the shared service method.
+for (const dispose of disposers.reverse()) dispose()
+if (ctx.locale.resolveText !== originalResolveText) failures.push('dispose did not restore resolveText')
+if (failures.length > 0) {
+  console.log('after dispose failures:', failures.length)
+  for (const failure of failures.slice(0, 20)) console.log('  ', failure)
+  process.exit(1)
+}
+console.log('dispose: resolveText restored')

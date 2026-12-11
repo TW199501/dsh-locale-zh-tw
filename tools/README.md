@@ -17,9 +17,9 @@ npm install            # esbuild、opencc-js
 
 ```sh
 cd tools
-ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" node extract.mjs   # 1. 從 app.asar 鏡像出 client 原始碼 → mirror/
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" node extract.mjs   # 1. 鏡像 client 原始碼 → mirror/，並收集套件顯示文字 → out/meta-zh.json
 node build-pack.mjs                                              # 2. 解析 locale.register 的命名空間與 zh 詞條 → out/namespaces.json
-node convert.mjs                                                 # 3. OpenCC cn→twp ＋ 台灣用語覆寫 → out/zh-tw.json
+node convert.mjs                                                 # 3. OpenCC cn→twp ＋ 台灣用語覆寫 → out/zh-tw.json、out/meta-zh-tw.json
 node generate.mjs                                                # 4. 產生 ../client.js、../package.json、../cordis.patch.yml、../locale、../icon.svg
 node check-client.mjs                                            # 5. 用樁替身驗證 Client 註冊契約
 ```
@@ -40,12 +40,13 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 
 | 檔案 | 作用 |
 |---|---|
-| `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/`，並把執行中的 DSH 版本寫進 `out/dsh-version.json` |
+| `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/`，把執行中的 DSH 版本寫進 `out/dsh-version.json`，並收集所有隨附套件 `locale/zh.json` 的標題／說明到 `out/meta-zh.json` |
 | `build-pack.mjs` | 靜態解析 `ctx.locale.register(...)`：命名空間常數、`zh` 詞條常數、相對匯入與再匯出、物件展開與別名，全部沿匯入鏈解析 |
-| `convert.mjs` | OpenCC `cn→twp` 轉換，套用 `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
+| `convert.mjs` | 詞條與套件文字都走 `lib/terminology.mjs` 的 OpenCC `cn→twp` ＋ `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
 | `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH，`--bump-revision` 加上修訂號），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
-| `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值 |
-| `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典形狀與佔位符 |
+| `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值，以及 `resolveText` 包裝（含離開時還原） |
+| `lib/terminology.mjs` | 共用的簡→繁轉換器與台灣用語表，`convert.mjs` 引用 |
+| `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典與套件文字（`HOST_TEXT`）的形狀與佔位符 |
 | `release.mjs` | 發佈輔助：驗證後建立 `v<package.json 版本>`（版本＝產生當時的 DSH 版本）；`--check` 供 CI 驗證 tag 與版本一致 |
 
 ## 發佈流程
