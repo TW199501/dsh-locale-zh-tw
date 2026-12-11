@@ -14,6 +14,39 @@ if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(harness.version ?? '')) {
   throw new Error(`unexpected harness version ${JSON.stringify(harness.version)}`)
 }
 
+/**
+ * Bundle version: the harness version, plus an optional revision for fixes that
+ * do not change the harness (`0.2.2-rc.5-1`). The revision resets to 0 whenever
+ * the harness version changes.
+ *
+ *   node generate.mjs --bump-revision   # translation fix on the same harness
+ *   node generate.mjs --revision=3      # pin an explicit revision
+ *   node generate.mjs --revision=0      # drop the revision
+ */
+function existingVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8')).version ?? ''
+  } catch {
+    return ''
+  }
+}
+
+const flags = process.argv.slice(2)
+const revisionFlag = flags.find(argument => argument.startsWith('--revision='))
+const previous = existingVersion()
+let revision = 0
+if (previous.startsWith(`${harness.version}-`)) {
+  const parsed = Number(previous.slice(harness.version.length + 1))
+  if (Number.isInteger(parsed) && parsed > 0) revision = parsed
+}
+if (flags.includes('--bump-revision')) revision += 1
+if (revisionFlag !== undefined) {
+  const parsed = Number(revisionFlag.slice('--revision='.length))
+  if (!Number.isInteger(parsed) || parsed < 0) throw new Error(`unexpected --revision value ${revisionFlag}`)
+  revision = parsed
+}
+const version = revision === 0 ? harness.version : `${harness.version}-${revision}`
+
 const original = new Map()
 for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
   original.set(entry.ns, entry.dict)
@@ -60,7 +93,7 @@ const write = (relative, contents) => {
 
 write('package.json', `${JSON.stringify({
   name: 'dsh-locale-zh-tw',
-  version: harness.version,
+  version,
   private: true,
   type: 'module',
   description: `Traditional Chinese (Taiwan) interface language for DeepSeek Harness ${harness.version}.`,
@@ -93,8 +126,8 @@ const clientSource = `/**
  * to English, so a newer harness stays readable instead of showing raw keys.
  *
  * DICTIONARIES is generated from the dictionaries of DeepSeek Harness
- * ${harness.version}; entries whose Traditional form equals the Simplified one
- * are omitted.
+ * ${harness.version}; this bundle is version ${version}; entries whose
+ * Traditional form equals the Simplified one are omitted.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',
@@ -158,6 +191,6 @@ write('icon.svg', `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" x
 `)
 
 console.log('package:', packageDir)
-console.log('version:', harness.version)
+console.log('version:', version, revision === 0 ? '' : `(harness ${harness.version} + revision ${revision})`)
 console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
 console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)

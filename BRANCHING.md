@@ -10,7 +10,7 @@
 | 類型                  | 第 3 種：自有專案（沒有上游）                     |
 | 本 repo（`origin`） | `TW199501/dsh-locale-zh-tw`                     |
 | 部署位置              | 無部署環境；使用者以 `dsh plugin add` 直接安裝 |
-| 版本與 tag            | 版本號跟隨產生當時的 DSH 版本（`tools/generate.mjs`），tag 為 `v<版本>`，由 `tools/release.mjs` 建立 |
+| 版本與 tag            | 版本號跟隨產生當時的 DSH 版本；只修譯文時加修訂號（`0.2.2-rc.5-1`，DSH 升版歸零）。tag 為 `v<版本>`，由 `tools/release.mjs` 建立 |
 
 行尾：LF，由 `.gitattributes` 規定（範本：elf-team-rule `assets/gitattributes`）
 
@@ -59,7 +59,8 @@ git push origin main
 打版本 tag（版本號與 DSH 同步，見 `tools/release.mjs`）：
 
 ```
-node tools/release.mjs --dry-run   # 確認會打哪個 tag
+node tools/generate.mjs --bump-revision   # 只修譯文、DSH 版本沒變時
+node tools/release.mjs --dry-run         # 確認會打哪個 tag
 node tools/release.mjs             # 建立 v<package.json version>
 git push origin v<版本>
 ```

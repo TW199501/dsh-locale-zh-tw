@@ -43,17 +43,18 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 | `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/`，並把執行中的 DSH 版本寫進 `out/dsh-version.json` |
 | `build-pack.mjs` | 靜態解析 `ctx.locale.register(...)`：命名空間常數、`zh` 詞條常數、相對匯入與再匯出、物件展開與別名，全部沿匯入鏈解析 |
 | `convert.mjs` | OpenCC `cn→twp` 轉換，套用 `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
-| `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
+| `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH，`--bump-revision` 加上修訂號），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
 | `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值 |
 | `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典形狀與佔位符 |
 | `release.mjs` | 發佈輔助：驗證後建立 `v<package.json 版本>`（版本＝產生當時的 DSH 版本）；`--check` 供 CI 驗證 tag 與版本一致 |
 
 ## 發佈流程
 
-版本號不用手改：重跑 1→4 步後 `package.json` 的 `version` 就是執行中的 DSH 版本。發佈時：
+版本號不用手改：重跑 1→4 步後 `package.json` 的 `version` 就是執行中的 DSH 版本。只修譯文、DSH 版本沒變時，用 `--bump-revision` 加修訂號（`0.2.2-rc.5` → `0.2.2-rc.5-1`，DSH 升版後自動歸零）。發佈時：
 
 ```sh
-node tools/release.mjs --dry-run   # 先看會打哪個 tag
+node tools/generate.mjs --bump-revision   # 只修譯文時才需要
+node tools/release.mjs --dry-run          # 先看會打哪個 tag
 node tools/release.mjs             # 驗證後建立 tag（工作區需乾淨）
 git push origin release            # 先快轉 release
 git push origin main               # 再快轉 main（release → main 符合規範，不需 ELF_ALLOW）

@@ -7,8 +7,8 @@
  * to English, so a newer harness stays readable instead of showing raw keys.
  *
  * DICTIONARIES is generated from the dictionaries of DeepSeek Harness
- * 0.2.2-rc.5; entries whose Traditional form equals the Simplified one
- * are omitted.
+ * 0.2.2-rc.5; this bundle is version 0.2.2-rc.5; entries whose
+ * Traditional form equals the Simplified one are omitted.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',

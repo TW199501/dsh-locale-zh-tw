@@ -7,6 +7,7 @@
 
 - 語言代碼：`zh-TW`（BCP 47），標籤「繁體中文」，後備鏈 `zh-TW → zh → en`。
 - **版本號跟隨產生當時的 DSH 版本**（目前 `0.2.2-rc.5`），GitHub tag 同名（`v0.2.2-rc.5`），所以看版本就知這份譯文對應哪個介面。
+- 只修譯文、不換 DSH 版本時，版本加修訂號（例如 `0.2.2-rc.5-1`，tag `v0.2.2-rc.5-1`）；DSH 一升版，修訂號自動歸零。
 - 覆蓋範圍：66 個介面命名空間、2,641 條台灣用語譯文（對話、聊天、側邊欄、設定全系列、外掛管理／市集、模型、排程、工作流、快捷鍵、工作區…）。
 - 未翻譯或新版新增的詞條會回退到簡體中文，不會顯示原始鍵名。
 - 沒有相依套件、沒有建置步驟、沒有安裝腳本，只有預先打包好的 `client.js`。
@@ -66,6 +67,7 @@ dsh plugin --profile desktop add ./dsh-locale-zh-tw-<版本>.tgz
   ```
 
 - 以完整 40 字元 commit 安裝時，外掛頁的該項目會提供「更新」，可換到指定的新 commit。
+- 版本有三段式以上的 tag 時（如 `v0.2.2-rc.5-1`），那是同一個 DSH 版本下的譯文修訂，直接用該 tag 安裝即可。
 - DSH 升級後若出現未翻譯的新詞條，介面仍會顯示簡體中文；要補譯請見「重新產生」。
 
 ## 移除
@@ -122,6 +124,9 @@ cd .. && node tools/verify-bundle.mjs && node tools/check-client.mjs
 發佈：
 
 ```sh
+# 只修譯文、DSH 版本沒變時，先升修訂號（0.2.2-rc.5 → 0.2.2-rc.5-1）
+node tools/generate.mjs --bump-revision
+
 node tools/release.mjs --dry-run   # 確認會打哪個 tag
 node tools/release.mjs             # 驗證後建立 v<package.json 版本>
 git push origin release            # 先 release
