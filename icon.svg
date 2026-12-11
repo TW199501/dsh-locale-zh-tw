@@ -1,0 +1,13 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="7.5" y="7.5" width="21" height="21" rx="5" fill="url(#zh-tw-locale-card)" fill-opacity="0.92" />
+  <path d="M18 10.6V13.1" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M12.4 15.3H23.6" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M16.9 16.6C15.8 19.6 14.3 22 12.2 23.9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M18.4 16.9C19.6 20 21.2 22.3 23.4 24.2" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="zh-tw-locale-card" x1="10" y1="8" x2="27" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE" />
+      <stop offset="1" stop-color="#3F77D8" />
+    </linearGradient>
+  </defs>
+</svg>

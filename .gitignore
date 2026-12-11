@@ -1,0 +1,5 @@
+# 語言包本身不需要建置，但本機開發與測試會產生這些檔案。
+node_modules/
+*.tgz
+.DS_Store
+npm-debug.log*

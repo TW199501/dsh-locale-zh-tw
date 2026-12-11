@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Traditional Chinese interface",
+    "description": "Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese."
+  }
+}
