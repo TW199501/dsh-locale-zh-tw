@@ -1,0 +1,37 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: JavaScript syntax
+        run: node --check client.js && node --check index.js
+
+      - name: Bundle invariants
+        run: node tools/verify-bundle.mjs
+
+      - name: Client registration contract
+        run: node tools/check-client.mjs
+
+      - name: Packed file set
+        run: node tools/check-pack.mjs
+
+      - name: Icon well-formedness
+        run: python3 -c "import xml.etree.ElementTree as ET; ET.parse('icon.svg'); print('icon.svg parses')"

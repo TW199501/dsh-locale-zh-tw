@@ -76,7 +76,18 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 
 `client.js` 的字典是由已安裝的 DSH 介面詞條產生：解析每個 `ctx.locale.register(...)` 的命名空間與簡體詞條，再以 OpenCC（cn→twp 台灣正體）轉換並套用台灣用語表（外掛、設定、檔案、逾時、核准、儲存、唯讀、相依、串流…）。
 
-產生器的使用方式見隨附的 `build/README.md`（若此目錄是語言包本身，產生器在工作區的 `build/` 目錄，未包含在本套件內）。重新產生後只要把 `client.js` 換掉即可，`package.json` 版本號建議同步提升。
+產生器就在 repo 的 `tools/`（[tools/README.md](tools/README.md)）：它會讀取已安裝 DSH 的介面詞條、轉換並輸出 `client.js`。`tools/` 只存在於 repo，`package.json` 的 `files` 沒有列出它，所以安裝這個外掛的人不會下載到產生器。重新產生後只要把 `client.js` 換掉即可，`package.json` 版本號建議同步提升。
+
+## 開發與驗證
+
+```sh
+node tools/verify-bundle.mjs    # manifest／patch／locale metadata／icon／字典結構
+node tools/check-client.mjs     # 在樁環境實際呼叫 apply(ctx)，驗證註冊契約
+node tools/check-pack.mjs       # 確認打包內容正好是執行期檔案（tools/、.github/ 不會混進去）
+node --check client.js
+```
+
+`.github/workflows/check.yml` 在 push 與 pull request 時執行以上檢查，另加 SVG 的 XML 解析，所以壞掉的 JSON、空字串、不平衡的佔位符或漏打包的檔案都會被 CI 擋下。
 
 ## 授權與致謝
 

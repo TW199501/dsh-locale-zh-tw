@@ -1,0 +1,156 @@
+/**
+ * Emit the zh-TW language-pack bundle from the generated dictionaries:
+ * manifest, patch, Host half, Client half, locale metadata, icon, README.
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+
+const here = import.meta.dirname
+// tools/ sits inside the package, so the repository root is also the package root.
+const packageDir = path.resolve(here, '..')
+
+const original = new Map()
+for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
+  original.set(entry.ns, entry.dict)
+}
+const converted = JSON.parse(fs.readFileSync(path.join(here, 'out/zh-tw.json'), 'utf8'))
+
+/** Hand-checked replacements that the phrase rules cannot express safely. */
+const EXACT = {
+  common: { submit: '送出' },
+  'agent-team': { blocked: '被相依性阻塞' },
+  pluginManager: { rowPhasePending: '等待相依套件' },
+}
+
+const dictionaries = {}
+let entries = 0
+let skipped = 0
+for (const entry of converted) {
+  const source = original.get(entry.ns) ?? {}
+  const dict = {}
+  for (const [key, value] of Object.entries(entry.dict)) {
+    const exact = EXACT[entry.ns]?.[key]
+    if (exact !== undefined) {
+      dict[key] = exact
+      entries++
+      continue
+    }
+    if (value === source[key]) {
+      skipped++
+      continue
+    }
+    dict[key] = value
+    entries++
+  }
+  if (Object.keys(dict).length > 0) dictionaries[entry.ns] = dict
+}
+
+fs.mkdirSync(path.join(packageDir, 'locale'), { recursive: true })
+
+const write = (relative, contents) => {
+  const target = path.join(packageDir, relative)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, contents)
+}
+
+write('package.json', `${JSON.stringify({
+  name: 'dsh-locale-zh-tw',
+  version: '1.0.0',
+  private: true,
+  type: 'module',
+  description: 'Traditional Chinese (Taiwan) interface language for DeepSeek Harness.',
+  license: 'MIT',
+  exports: {
+    '.': './index.js',
+    './client': './client.js',
+    './locale/*.json': './locale/*.json',
+    './icon': './icon.svg',
+  },
+  files: ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md'],
+  dsh: {
+    bundle: { patch: './cordis.patch.yml' },
+    client: { platform: 'web', immediately: true, inject: ['@deepseek-ai/dsh-client-locale'] },
+  },
+}, null, 2)}\n`)
+
+write('cordis.patch.yml', `- insert:\n    - id: zh-tw-locale\n      name: 'dsh-locale-zh-tw'\n`)
+
+write('index.js', `/** Host half of the Traditional Chinese language pack: the Client half owns all copy. */
+export function apply() {}
+`)
+
+const clientSource = `/**
+ * Traditional Chinese (Taiwan) interface language for DeepSeek Harness.
+ *
+ * Registers the \`zh-TW\` language with the Client locale service and supplies a
+ * dictionary for every namespace the shipped interface owns. Untranslated or
+ * newly added keys fall back to the shipped Simplified Chinese (\`zh\`) copy, then
+ * to English, so a newer harness stays readable instead of showing raw keys.
+ *
+ * DICTIONARIES is generated from the dictionaries of the installed harness
+ * release; entries whose Traditional form equals the Simplified one are omitted.
+ */
+window.__ModuleLoader__.load({
+  id: 'dsh-locale-zh-tw',
+  factory() {
+    const DICTIONARIES = ${JSON.stringify(dictionaries, null, 0)}
+    const LOCALE_ID = 'zh-TW'
+    return {
+      inject: ['locale'],
+      apply(ctx) {
+        ctx.effect(
+          () => ctx.locale.addLanguage({ id: LOCALE_ID, label: '繁體中文', fallback: 'zh' }),
+          'zh-tw-locale: language',
+        )
+        for (const [namespace, dict] of Object.entries(DICTIONARIES)) {
+          ctx.effect(
+            () => ctx.locale.register(namespace, LOCALE_ID, dict),
+            \`zh-tw-locale: \${namespace}\`,
+          )
+        }
+      },
+    }
+  },
+})
+`
+write('client.js', clientSource)
+
+write('locale/en.json', `${JSON.stringify({
+  meta: {
+    title: 'Traditional Chinese interface',
+    description: 'Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese.',
+  },
+}, null, 2)}\n`)
+
+write('locale/zh.json', `${JSON.stringify({
+  meta: {
+    title: '繁体中文界面',
+    description: '把繁體中文（台灣）加入界面语言。在「设置 → 通用 → 语言」中选择后，所有界面、面板和对话框立即切换；未翻译的文字回退到简体中文。',
+  },
+}, null, 2)}\n`)
+
+write('locale/zh-TW.json', `${JSON.stringify({
+  meta: {
+    title: '繁體中文介面',
+    description: '把繁體中文（台灣）加入介面語言。在「設定 → 一般 → 語言」中選擇後，所有畫面、面板與對話框立即切換；尚未翻譯的文字會回退到簡體中文，再回退到英文。',
+  },
+}, null, 2)}\n`)
+
+write('icon.svg', `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="7.5" y="7.5" width="21" height="21" rx="5" fill="url(#zh-tw-locale-card)" fill-opacity="0.92" />
+  <path d="M18 10.6V13.1" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M12.4 15.3H23.6" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M16.9 16.6C15.8 19.6 14.3 22 12.2 23.9" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <path d="M18.4 16.9C19.6 20 21.2 22.3 23.4 24.2" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="zh-tw-locale-card" x1="10" y1="8" x2="27" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE" />
+      <stop offset="1" stop-color="#3F77D8" />
+    </linearGradient>
+  </defs>
+</svg>
+`)
+
+console.log('package:', packageDir)
+console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
+console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)

@@ -1,0 +1,19 @@
+{
+  "name": "dsh-locale-zh-tw-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Regenerates the zh-TW dictionary in ../client.js from the installed DeepSeek Harness dictionaries.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "extract": "node extract.mjs",
+    "pack": "node build-pack.mjs",
+    "convert": "node convert.mjs",
+    "generate": "node generate.mjs",
+    "check": "node check-client.mjs && node verify-bundle.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "opencc-js": "^1.4.2"
+  }
+}

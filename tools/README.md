@@ -1,0 +1,55 @@
+# 語言包產生器
+
+`client.js` 裡的字典不是手寫的：它由**已安裝的 DSH 介面詞條**產生 —— 解析每個 `ctx.locale.register(...)` 的命名空間與簡體詞條，用 OpenCC（cn→twp 台灣正體）轉換，再套上台灣用語表（外掛、設定、檔案、逾時、核准、儲存、唯讀、相依、串流…）。DSH 升級後出現新的簡體詞條時，重跑一次即可補譯。
+
+這個目錄位於套件內，但 `package.json` 的 `files` 沒有列出它，所以 `pnpm pack` / git 安裝都不會把它帶給使用者（`npm pack` 的內容由同一個清單決定）。
+
+## 一次性準備
+
+```sh
+cd tools
+npm install            # esbuild、opencc-js
+```
+
+需要一個已安裝的 DSH 桌面版（產生器要讀 `app.asar` 內的 client 原始碼）。在 DSH 工作階段裡執行時，`DSH_INSTALL_DIR`、`DSH_NODE_EXECUTABLE` 由環境提供；在其他機器上手動指定這兩個變數即可。
+
+## 每次重新產生
+
+```sh
+cd tools
+ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" node extract.mjs   # 1. 從 app.asar 鏡像出 client 原始碼 → mirror/
+node build-pack.mjs                                              # 2. 解析 locale.register 的命名空間與 zh 詞條 → out/namespaces.json
+node convert.mjs                                                 # 3. OpenCC cn→twp ＋ 台灣用語覆寫 → out/zh-tw.json
+node generate.mjs                                                # 4. 產生 ../client.js、../package.json、../cordis.patch.yml、../locale、../icon.svg
+node check-client.mjs                                            # 5. 用樁替身驗證 Client 註冊契約
+```
+
+`generate.mjs` 只覆寫它負責的檔案；`README.md`、`LICENSE`、`.gitignore` 是手動維護的，不會被清掉。
+
+改完 `client.js` 後，已安裝該外掛的機器需要重新載入頁面（用戶端 bundle 有快取），必要時重啟 DSH。
+
+## 驗證
+
+```sh
+node tools/verify-bundle.mjs    # 從 repo 根目錄執行：manifest／locale／icon／字典結構
+```
+
+CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.mjs`、`check-client.mjs`、SVG 解析，並確認 `npm pack` 的內容正好是執行期檔案（不會混進 `tools/`）。
+
+## 檔案角色
+
+| 檔案 | 作用 |
+|---|---|
+| `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/` |
+| `build-pack.mjs` | 靜態解析 `ctx.locale.register(...)`：命名空間常數、`zh` 詞條常數、相對匯入與再匯出、物件展開與別名，全部沿匯入鏈解析 |
+| `convert.mjs` | OpenCC `cn→twp` 轉換，套用 `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
+| `generate.mjs` | 輸出語言包；只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
+| `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值 |
+| `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典形狀與佔位符 |
+
+## 維護提示
+
+- 新增台灣用語：在 `convert.mjs` 的 `OVERRIDES` 加一組 `['簡體詞', '台灣詞']`（比對對象是 OpenCC 轉換後的結果），重跑 3、4 步。
+- 單一詞條要特別修：在 `generate.mjs` 的 `EXACT` 以 `命名空間: { key: '譯文' }` 指定。
+- 佔位符（`{name}`、`{count}`）由 OpenCC 原樣保留；`verify-bundle.mjs` 會擋下不平衡或格式不對的佔位符。
+- `mirror/`、`out/`、`node_modules/` 都在 `.gitignore` 內，不要提交。
