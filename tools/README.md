@@ -26,7 +26,7 @@ node check-client.mjs                                            # 5. 用樁替�
 
 `generate.mjs` 只覆寫它負責的檔案；`README.md`、`LICENSE`、`.gitignore` 是手動維護的，不會被清掉。
 
-改完 `client.js` 後，已安裝該外掛的機器需要重新載入頁面（用戶端 bundle 有快取），必要時重啟 DSH。
+改完 `client.js` 後，已安裝該外掛的機器需要重新載入頁面（用戶端 bundle 有快取），必要時重啟 DSH。發佈時打一個與 `package.json` 版本同名的 tag（例如 `v0.2.2-rc.5`），使用者就能用 `#v<版本>` 固定在對應 DSH 版本的譯文。
 
 ## 驗證
 
@@ -40,10 +40,10 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 
 | 檔案 | 作用 |
 |---|---|
-| `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/` |
+| `extract.mjs` | 用 Electron 的 ASAR 感知 `fs` 把 `@deepseek-ai/dsh-client-*` 的 TypeScript 原始碼鏡像到 `mirror/`，並把執行中的 DSH 版本寫進 `out/dsh-version.json` |
 | `build-pack.mjs` | 靜態解析 `ctx.locale.register(...)`：命名空間常數、`zh` 詞條常數、相對匯入與再匯出、物件展開與別名，全部沿匯入鏈解析 |
 | `convert.mjs` | OpenCC `cn→twp` 轉換，套用 `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
-| `generate.mjs` | 輸出語言包；只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
+| `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
 | `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值 |
 | `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典形狀與佔位符 |
 

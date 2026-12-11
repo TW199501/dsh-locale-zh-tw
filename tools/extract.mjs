@@ -49,6 +49,15 @@ function mirrorPackage(pkg) {
   return copied
 }
 
+// Record the running harness version: generate.mjs versions the bundle with it,
+// so the published version always names the DSH release its dictionaries came from.
+const harness = JSON.parse(fs.readFileSync(path.join(installDir, 'package.json'), 'utf8'))
+fs.writeFileSync(
+  path.join(outDir, 'dsh-version.json'),
+  `${JSON.stringify({ name: harness.name, version: harness.version }, null, 2)}\n`,
+)
+console.log('harness:', harness.name, harness.version)
+
 let mirrored = 0
 for (const pkg of packages) mirrored += mirrorPackage(pkg)
 // The one value-bearing bare import used by a dictionary module.

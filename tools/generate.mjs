@@ -9,6 +9,11 @@ const here = import.meta.dirname
 // tools/ sits inside the package, so the repository root is also the package root.
 const packageDir = path.resolve(here, '..')
 
+const harness = JSON.parse(fs.readFileSync(path.join(here, 'out/dsh-version.json'), 'utf8'))
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(harness.version ?? '')) {
+  throw new Error(`unexpected harness version ${JSON.stringify(harness.version)}`)
+}
+
 const original = new Map()
 for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
   original.set(entry.ns, entry.dict)
@@ -55,10 +60,10 @@ const write = (relative, contents) => {
 
 write('package.json', `${JSON.stringify({
   name: 'dsh-locale-zh-tw',
-  version: '1.0.0',
+  version: harness.version,
   private: true,
   type: 'module',
-  description: 'Traditional Chinese (Taiwan) interface language for DeepSeek Harness.',
+  description: `Traditional Chinese (Taiwan) interface language for DeepSeek Harness ${harness.version}.`,
   license: 'MIT',
   exports: {
     '.': './index.js',
@@ -87,8 +92,9 @@ const clientSource = `/**
  * newly added keys fall back to the shipped Simplified Chinese (\`zh\`) copy, then
  * to English, so a newer harness stays readable instead of showing raw keys.
  *
- * DICTIONARIES is generated from the dictionaries of the installed harness
- * release; entries whose Traditional form equals the Simplified one are omitted.
+ * DICTIONARIES is generated from the dictionaries of DeepSeek Harness
+ * ${harness.version}; entries whose Traditional form equals the Simplified one
+ * are omitted.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',
@@ -152,5 +158,6 @@ write('icon.svg', `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" x
 `)
 
 console.log('package:', packageDir)
+console.log('version:', harness.version)
 console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
 console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)

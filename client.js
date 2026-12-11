@@ -6,8 +6,9 @@
  * newly added keys fall back to the shipped Simplified Chinese (`zh`) copy, then
  * to English, so a newer harness stays readable instead of showing raw keys.
  *
- * DICTIONARIES is generated from the dictionaries of the installed harness
- * release; entries whose Traditional form equals the Simplified one are omitted.
+ * DICTIONARIES is generated from the dictionaries of DeepSeek Harness
+ * 0.2.2-rc.5; entries whose Traditional form equals the Simplified one
+ * are omitted.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',

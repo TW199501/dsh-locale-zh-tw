@@ -1,9 +1,9 @@
 {
   "name": "dsh-locale-zh-tw",
-  "version": "1.0.0",
+  "version": "0.2.2-rc.5",
   "private": true,
   "type": "module",
-  "description": "Traditional Chinese (Taiwan) interface language for DeepSeek Harness.",
+  "description": "Traditional Chinese (Taiwan) interface language for DeepSeek Harness 0.2.2-rc.5.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",

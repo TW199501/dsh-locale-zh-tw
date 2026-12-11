@@ -4,6 +4,7 @@
 安裝後，在 **設定 → 一般 → 語言** 選擇「繁體中文」即可切換；所有畫面、面板、對話框立即更新，不需要重新載入頁面。
 
 - 語言代碼：`zh-TW`（BCP 47），標籤「繁體中文」，後備鏈 `zh-TW → zh → en`。
+- **版本號跟隨產生當時的 DSH 版本**（目前 `0.2.2-rc.5`），GitHub tag 同名（`v0.2.2-rc.5`），所以看版本就知這份譯文對應哪個介面。
 - 覆蓋範圍：66 個介面命名空間、2,641 條台灣用語譯文（對話、聊天、側邊欄、設定全系列、外掛管理／市集、模型、排程、工作流、快捷鍵、工作區…）。
 - 未翻譯或新版新增的詞條會回退到簡體中文，不會顯示原始鍵名。
 - 沒有相依套件、沒有建置步驟、沒有安裝腳本，只有預先打包好的 `client.js`。
@@ -19,8 +20,10 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw
+  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.2.2-rc.5
   ```
+
+  省略 `#<tag>` 會安裝 `main` 的最新內容；帶 tag 則固定在那個 DSH 版本對應的譯文。
 
   建議釘住 commit，避免之後推送的內容改變你安裝到的東西：
 
@@ -76,7 +79,7 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 
 `client.js` 的字典是由已安裝的 DSH 介面詞條產生：解析每個 `ctx.locale.register(...)` 的命名空間與簡體詞條，再以 OpenCC（cn→twp 台灣正體）轉換並套用台灣用語表（外掛、設定、檔案、逾時、核准、儲存、唯讀、相依、串流…）。
 
-產生器就在 repo 的 `tools/`（[tools/README.md](tools/README.md)）：它會讀取已安裝 DSH 的介面詞條、轉換並輸出 `client.js`。`tools/` 只存在於 repo，`package.json` 的 `files` 沒有列出它，所以安裝這個外掛的人不會下載到產生器。重新產生後只要把 `client.js` 換掉即可，`package.json` 版本號建議同步提升。
+產生器就在 repo 的 `tools/`（[tools/README.md](tools/README.md)）：它會讀取已安裝 DSH 的介面詞條、轉換並輸出 `client.js`，並把執行中的 DSH 版本寫進 `package.json` 的 `version`（所以升版不用手改，重跑產生器就會跟著 DSH 走）。`tools/` 只存在於 repo，`package.json` 的 `files` 沒有列出它，所以安裝這個外掛的人不會下載到產生器。重新產生後只要把 `client.js` 換掉即可，`package.json` 版本號建議同步提升。
 
 ## 開發與驗證
 
