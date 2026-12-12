@@ -35,11 +35,37 @@ const active = { locale: 'zh-TW' }
 const resolveText = text => (typeof text === 'string' ? text : text.zh ?? text.en)
 const originalResolveText = resolveText
 
+// Stub of the Host permission catalog remote: the derived `custom` state ships
+// with hardcoded English name and description.
+const presetService = {
+  catalog: async () => ({
+    ok: true,
+    value: {
+      options: [
+        { value: 'custom', name: 'Custom', description: 'Current sandbox and approval settings do not match a preset.' },
+        { value: 'read-only', name: 'Read-only', description: 'Nothing may be written.' },
+      ],
+    },
+  }),
+}
+const originalCatalog = presetService.catalog
+
 const ctx = {
   effect(fn) {
     const dispose = fn()
     disposers.push(dispose)
     return dispose
+  },
+  inject(deps, callback) {
+    if (!deps.includes('remote.permissionPresets')) return
+    callback({
+      get: key => (key === 'remote.permissionPresets' ? presetService : undefined),
+      effect: fn => {
+        const dispose = fn()
+        disposers.push(dispose)
+        return dispose
+      },
+    })
   },
   locale: {
     resolveText,
@@ -106,6 +132,21 @@ if (entries.length > 0) {
   active.locale = 'zh-TW'
 }
 
+// --- permission preset text --------------------------------------------------
+const catalog = await presetService.catalog()
+const options = catalog.value.options
+if (options?.[0]?.name !== '自訂') failures.push(`permission catalog: custom name not translated (got ${options?.[0]?.name})`)
+if (typeof options?.[0]?.description !== 'string' || !/[\u4e00-\u9fff]/u.test(options[0].description)) {
+  failures.push('permission catalog: custom description not translated')
+}
+if (options?.[1]?.name !== 'Read-only' || options?.[1]?.description !== 'Nothing may be written.') {
+  failures.push('permission catalog: unrelated option changed')
+}
+active.locale = 'zh'
+const simplified = await presetService.catalog()
+if (simplified.value.options[0].name !== 'Custom') failures.push('permission catalog: translated outside zh-TW')
+active.locale = 'zh-TW'
+
 console.log('module id:', module.id)
 console.log('languages:', JSON.stringify(languages))
 console.log('namespaces registered:', registered.size)
@@ -117,6 +158,7 @@ for (const failure of failures.slice(0, 20)) console.log('  ', failure)
 // Disposing must restore the shared service method.
 for (const dispose of disposers.reverse()) dispose()
 if (ctx.locale.resolveText !== originalResolveText) failures.push('dispose did not restore resolveText')
+if (presetService.catalog !== originalCatalog) failures.push('dispose did not restore the permission catalog')
 if (failures.length > 0) {
   console.log('after dispose failures:', failures.length)
   for (const failure of failures.slice(0, 20)) console.log('  ', failure)

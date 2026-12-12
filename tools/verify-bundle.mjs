@@ -193,6 +193,8 @@ if (exists('client.js')) {
     }
   }
   if (!client.includes('resolveText')) fail('client.js: no resolveText wrapper for package text')
+  if (!client.includes('remote.permissionPresets')) fail('client.js: no permission catalog wrapper')
+  if (!client.includes('自訂')) fail('client.js: permission catalog wrapper has no translation')
 
   try {
     // Parse-only: never executes the module body.
