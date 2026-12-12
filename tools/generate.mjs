@@ -170,6 +170,36 @@ window.__ModuleLoader__.load({
           }
           return () => { locale.resolveText = previous }
         }, 'zh-tw-locale: package text')
+
+        // The derived \`custom\` permission preset reaches the Client with a
+        // hardcoded English name and description from the Host. Rewrite that one
+        // option in the catalog response, and restore the method on unload.
+        ctx.inject(['remote.permissionPresets'], child => {
+          const service = child.get('remote.permissionPresets')
+          if (typeof service?.catalog !== 'function') return
+          child.effect(() => {
+            const previous = service.catalog
+            try {
+              service.catalog = function (...args) {
+                return Promise.resolve(previous.apply(this, args)).then(result => {
+                  if (ctx.locale.getSnapshot().active !== LOCALE_ID) return result
+                  const options = result?.value?.options
+                  if (result?.ok !== true || !Array.isArray(options)) return result
+                  let changed = false
+                  const translated = options.map(option => {
+                    if (option?.value !== 'custom' || option?.name !== 'Custom') return option
+                    changed = true
+                    return { ...option, name: '自訂', description: '目前的沙箱與核准設定不符合任何預設。' }
+                  })
+                  return changed ? { ...result, value: { ...result.value, options: translated } } : result
+                })
+              }
+            } catch {
+              return () => {}
+            }
+            return () => { service.catalog = previous }
+          }, 'zh-tw-locale: permission preset text')
+        })
       },
     }
   },
