@@ -46,6 +46,7 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 | `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH，`--bump-revision` 加上修訂號），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正 |
 | `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值，以及 `resolveText` 包裝（含離開時還原） |
 | `lib/terminology.mjs` | 共用的簡→繁轉換器與台灣用語表，`convert.mjs` 引用 |
+| `parts/composer-menu.js` | 輸入框右鍵選單的繁中實作（Electron 原生選單在 macOS 標籤固定英文）；`generate.mjs` 會把它內嵌進 `client.js` |
 | `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典與套件文字（`HOST_TEXT`）的形狀與佔位符 |
 | `release.mjs` | 發佈輔助：驗證後建立 `v<package.json 版本>`（版本＝產生當時的 DSH 版本）；`--check` 供 CI 驗證 tag 與版本一致 |
 

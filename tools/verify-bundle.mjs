@@ -195,6 +195,10 @@ if (exists('client.js')) {
   if (!client.includes('resolveText')) fail('client.js: no resolveText wrapper for package text')
   if (!client.includes('remote.permissionPresets')) fail('client.js: no permission catalog wrapper')
   if (!client.includes('自訂')) fail('client.js: permission catalog wrapper has no translation')
+  if (!client.includes('installComposerContextMenu')) fail('client.js: no composer context menu')
+  for (const label of ['復原', '重做', '剪下', '複製', '貼上', '全選']) {
+    if (!client.includes(`'${label}'`)) fail(`client.js: composer menu is missing the ${label} label`)
+  }
 
   try {
     // Parse-only: never executes the module body.

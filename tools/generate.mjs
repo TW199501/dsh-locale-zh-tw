@@ -47,6 +47,7 @@ if (revisionFlag !== undefined) {
 }
 const version = revision === 0 ? harness.version : `${harness.version}-${revision}`
 
+const composerMenu = fs.readFileSync(path.join(here, 'parts/composer-menu.js'), 'utf8').trimEnd()
 const metaPath = path.join(here, 'out/meta-zh-tw.json')
 const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
 
@@ -137,6 +138,8 @@ const clientSource = `/**
  * Simplified Chinese maps, so they are translated after resolveText picks the
  * Simplified entry.
  */
+${composerMenu}
+
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',
   factory() {
@@ -200,6 +203,11 @@ window.__ModuleLoader__.load({
             return () => { service.catalog = previous }
           }, 'zh-tw-locale: permission preset text')
         })
+
+        // The native composer context menu is built by the desktop shell from
+        // Electron menu roles, whose labels are English on macOS. Take over the
+        // editable fields with a translated menu while this locale is active.
+        ctx.effect(() => installComposerContextMenu(ctx, LOCALE_ID), 'zh-tw-locale: composer context menu')
       },
     }
   },
