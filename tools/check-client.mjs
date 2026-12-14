@@ -103,7 +103,7 @@ module.apply(ctx)
 // --- package text ------------------------------------------------------------
 const marker = 'const HOST_TEXT = '
 const start = source.indexOf(marker)
-const end = source.indexOf('\n    const LOCALE_ID', start)
+const end = source.indexOf('\n    const FALLBACK_PHRASES', start)
 let hostText = {}
 if (start < 0 || end < 0) failures.push('client.js: HOST_TEXT literal not found')
 else {
@@ -146,6 +146,19 @@ active.locale = 'zh'
 const simplified = await presetService.catalog()
 if (simplified.value.options[0].name !== 'Custom') failures.push('permission catalog: translated outside zh-TW')
 active.locale = 'zh-TW'
+
+// --- host text fallback ------------------------------------------------------
+// Text the Host localizes outside Client dictionaries (plugin metadata from
+// plugins that ship no zh-TW, MCP account copy) must come out Traditional.
+const hostOnly = ctx.locale.resolveText({ en: 'Connected', zh: '已连接' })
+if (!/[\u4e00-\u9fff]/u.test(hostOnly)) failures.push('fallback: no Chinese output')
+else if (!/[\u4e00-\u9fff]/u.test(hostOnly) || hostOnly.includes('连')) failures.push(`fallback: did not convert 已连接 (got ${hostOnly})`)
+const hostSentence = ctx.locale.resolveText({ en: 'x', zh: '授权需要在运行 DSH 的这台电脑上的浏览器中完成。' })
+if (hostSentence.includes('授权') || hostSentence.includes('这台')) failures.push(`fallback: did not convert the sentence (got ${hostSentence})`)
+if (entries.length > 0) {
+  const exact = entries[0]
+  if (ctx.locale.resolveText({ en: 'placeholder', zh: exact[0] }) !== exact[1]) failures.push('fallback overrode an exact HOST_TEXT entry')
+}
 
 console.log('module id:', module.id)
 console.log('languages:', JSON.stringify(languages))

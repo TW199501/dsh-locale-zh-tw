@@ -4,7 +4,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { convertValue } from './lib/terminology.mjs'
+import { Converter } from 'opencc-js'
+import { convertValue, FALLBACK_PHRASES, OVERRIDES } from './lib/terminology.mjs'
 
 const here = import.meta.dirname
 const namespaces = JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))
@@ -39,6 +40,40 @@ if (fs.existsSync(metaPath)) {
   fs.writeFileSync(path.join(here, 'out/meta-zh-tw.json'), JSON.stringify(metaMap, null, 2))
   console.log(`package text: ${metaZh.length} strings, ${Object.keys(metaMap).length} translated`)
 }
+
+// Runtime fallback for text the Host localizes outside Client dictionaries:
+// plugin metadata from uninstalled plugins, MCP account copy, server labels.
+// Only characters that OpenCC actually changes are kept.
+// Derive the Simplified spelling of every terminology override so the runtime
+// fallback keeps Taiwan usage for words the character table alone would miss.
+const toSimplified = Converter({ from: 'tw', to: 'cn' })
+const derivedPhrases = []
+for (const [traditional, taiwan] of OVERRIDES) {
+  if (!/[^\x00-\x7f]/.test(traditional)) continue
+  const simplified = toSimplified(traditional)
+  if (simplified !== traditional && simplified !== taiwan) derivedPhrases.push([simplified, taiwan])
+}
+const seenPhrases = new Set()
+const fallbackPhrases = [...FALLBACK_PHRASES, ...derivedPhrases]
+  .filter(([from]) => {
+    if (seenPhrases.has(from)) return false
+    seenPhrases.add(from)
+    return true
+  })
+  .sort((left, right) => right[0].length - left[0].length)
+
+const charConverter = Converter({ from: 'cn', to: 'twp' })
+const fallbackChars = {}
+for (let code = 0x4e00; code <= 0x9fff; code += 1) {
+  const char = String.fromCodePoint(code)
+  const converted = charConverter(char)
+  if (converted !== char) fallbackChars[char] = converted
+}
+fs.writeFileSync(
+  path.join(here, 'out/s2t.json'),
+  JSON.stringify({ phrases: fallbackPhrases, chars: fallbackChars }, null, 0),
+)
+console.log('fallback: phrases', fallbackPhrases.length, '| chars', Object.keys(fallbackChars).length)
 
 console.log('namespaces:', out.length)
 console.log('values:', changed + untouched, '| converted:', changed, '| unchanged:', untouched)

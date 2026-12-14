@@ -54,6 +54,8 @@ const ENGINES_DSH = '>=0.3.0-rc.1 <0.5.0'
 const composerMenu = fs.readFileSync(path.join(here, 'parts/composer-menu.js'), 'utf8').trimEnd()
 const metaPath = path.join(here, 'out/meta-zh-tw.json')
 const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
+const s2tPath = path.join(here, 'out/s2t.json')
+const fallback = fs.existsSync(s2tPath) ? JSON.parse(fs.readFileSync(s2tPath, 'utf8')) : { phrases: [], chars: {} }
 
 const original = new Map()
 for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
@@ -150,7 +152,22 @@ window.__ModuleLoader__.load({
   factory() {
     const DICTIONARIES = ${JSON.stringify(dictionaries, null, 0)}
     const HOST_TEXT = ${JSON.stringify(hostText, null, 0)}
+    const FALLBACK_PHRASES = ${JSON.stringify(fallback.phrases, null, 0)}
+    const FALLBACK_CHARS = ${JSON.stringify(fallback.chars, null, 0)}
     const LOCALE_ID = 'zh-TW'
+
+    /** Convert Host-localized text that Client dictionaries never see. */
+    const fallbackTranslate = text => {
+      if (typeof text !== 'string') return text
+      let output = text
+      for (const [from, to] of FALLBACK_PHRASES) {
+        if (output.includes(from)) output = output.split(from).join(to)
+      }
+      if (!/[\u4e00-\u9fff]/.test(output)) return output
+      let converted = ''
+      for (const char of output) converted += FALLBACK_CHARS[char] ?? char
+      return converted
+    }
     return {
       inject: ['locale'],
       apply(ctx) {
@@ -174,7 +191,8 @@ window.__ModuleLoader__.load({
             const resolved = previous.call(locale, text)
             if (typeof text === 'string') return resolved
             if (locale.getSnapshot().active !== LOCALE_ID) return resolved
-            return HOST_TEXT[resolved] ?? resolved
+            const exact = HOST_TEXT[resolved]
+            return exact ?? fallbackTranslate(resolved)
           }
           return () => { locale.resolveText = previous }
         }, 'zh-tw-locale: package text')
@@ -260,4 +278,5 @@ console.log('package:', packageDir)
 console.log('version:', version, revision === 0 ? '' : `(harness ${harness.version} + revision ${revision})`)
 console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
 console.log('package text:', Object.keys(hostText).length, 'translated strings')
+console.log('fallback table: phrases', fallback.phrases.length, '| chars', Object.keys(fallback.chars).length)
 console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)
