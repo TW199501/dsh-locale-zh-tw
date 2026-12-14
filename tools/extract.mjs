@@ -84,6 +84,45 @@ for (const pkg of fs.readdirSync(scoped)) {
     if (typeof value === 'string' && value.trim() !== '') packageText.add(value)
   }
 }
+// Plugins installed into the profile (official optional plugins such as Linear,
+// or the user's own bundles) carry their own locale files outside the harness
+// installation. Their metadata reaches the UI as LocalizedText, so collect it
+// too or those plugin pages keep the Simplified description.
+const profileDir = process.env.DSH_PROFILE_DIR
+if (profileDir !== undefined) {
+  const nodeModules = path.join(profileDir, 'node_modules')
+  let names = []
+  try {
+    for (const entry of fs.readdirSync(nodeModules, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      if (entry.name.startsWith('@')) {
+        try {
+          for (const scopedName of fs.readdirSync(path.join(nodeModules, entry.name))) names.push(`${entry.name}/${scopedName}`)
+        } catch {}
+      } else {
+        names.push(entry.name)
+      }
+    }
+  } catch {}
+  let profileStrings = 0
+  for (const name of names) {
+    let parsed
+    try {
+      parsed = JSON.parse(fs.readFileSync(path.join(nodeModules, name, 'locale', 'zh.json'), 'utf8'))
+    } catch {
+      continue
+    }
+    for (const field of ['title', 'description']) {
+      const value = parsed?.meta?.[field]
+      if (typeof value === 'string' && value.trim() !== '' && !packageText.has(value)) {
+        packageText.add(value)
+        profileStrings += 1
+      }
+    }
+  }
+  console.log('profile package text strings:', profileStrings)
+}
+
 fs.writeFileSync(path.join(outDir, 'meta-zh.json'), `${JSON.stringify([...packageText], null, 2)}\n`)
 console.log('package text strings:', packageText.size)
 

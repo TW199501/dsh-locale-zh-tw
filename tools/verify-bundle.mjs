@@ -127,9 +127,7 @@ if (exists('client.js')) {
 
   const marker = 'const DICTIONARIES = '
   const start = client.indexOf(marker)
-  const end = [client.indexOf('\n    const HOST_TEXT', start), client.indexOf('\n    const LOCALE_ID', start)]
-    .filter(index => index > start)
-    .sort((left, right) => left - right)[0] ?? -1
+  const end = client.indexOf('\n    const HOST_TEXT', start)
   if (start < 0 || end < 0) fail('client.js: DICTIONARIES literal not found')
   else {
     let dictionaries
@@ -172,7 +170,7 @@ if (exists('client.js')) {
   // Package text: built-in plugin titles and descriptions translated after resolveText.
   const hostMarker = 'const HOST_TEXT = '
   const hostStart = client.indexOf(hostMarker)
-  const hostEnd = client.indexOf('\n    const LOCALE_ID', hostStart)
+  const hostEnd = client.indexOf('\n    const FALLBACK_PHRASES', hostStart)
   if (hostStart < 0 || hostEnd < 0) fail('client.js: HOST_TEXT literal not found')
   else {
     let hostText
@@ -195,6 +193,8 @@ if (exists('client.js')) {
   if (!client.includes('resolveText')) fail('client.js: no resolveText wrapper for package text')
   if (!client.includes('remote.permissionPresets')) fail('client.js: no permission catalog wrapper')
   if (!client.includes('自訂')) fail('client.js: permission catalog wrapper has no translation')
+  if (!client.includes('fallbackTranslate')) fail('client.js: no host text fallback')
+  if (!client.includes('FALLBACK_CHARS')) fail('client.js: no fallback character table')
   if (!client.includes('installComposerContextMenu')) fail('client.js: no composer context menu')
   for (const label of ['復原', '重做', '剪下', '複製', '貼上', '全選']) {
     if (!client.includes(`'${label}'`)) fail(`client.js: composer menu is missing the ${label} label`)
