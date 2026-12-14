@@ -19,7 +19,17 @@ const mirror = path.join(here, 'mirror')
 fs.rmSync(mirror, { recursive: true, force: true })
 fs.mkdirSync(outDir, { recursive: true })
 
-const packages = fs.readdirSync(scoped).filter(d => d.startsWith('dsh-client'))
+const packages = fs.readdirSync(scoped).filter((name) => {
+  let manifest
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(scoped, name, 'package.json'), 'utf8'))
+  } catch {
+    return false
+  }
+  // Every package that ships a browser half carries locale dictionaries,
+  // including non-`dsh-client-*` names such as dsh-cua or dsh-timeline.
+  return manifest.dsh?.client !== undefined
+})
 
 /** Mirror every .ts/.tsx file of the given package sources into `mirror`. */
 function mirrorPackage(pkg) {
