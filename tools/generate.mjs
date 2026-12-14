@@ -47,6 +47,10 @@ if (revisionFlag !== undefined) {
 }
 const version = revision === 0 ? harness.version : `${harness.version}-${revision}`
 
+// The bundle ships dictionaries for the DSH line it was generated from; widen
+// this range when a newer DSH line arrives.
+const ENGINES_DSH = '>=0.3.0-rc.1 <0.5.0'
+
 const composerMenu = fs.readFileSync(path.join(here, 'parts/composer-menu.js'), 'utf8').trimEnd()
 const metaPath = path.join(here, 'out/meta-zh-tw.json')
 const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
@@ -102,6 +106,7 @@ write('package.json', `${JSON.stringify({
   type: 'module',
   description: `Traditional Chinese (Taiwan) interface language for DeepSeek Harness ${harness.version}.`,
   license: 'MIT',
+  engines: { dsh: ENGINES_DSH },
   exports: {
     '.': './index.js',
     './client': './client.js',

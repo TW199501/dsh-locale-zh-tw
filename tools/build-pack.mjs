@@ -96,6 +96,12 @@ function bindingsOf(file) {
   const source = readFile(file)
   const map = new Map()
   const add = (clause, specifier) => {
+    // `import * as ns from './file'`: whole-module binding read as ns.export.
+    const namespace = /^\s*\*\s+as\s+([A-Za-z_$][\w$]*)\s*$/.exec(clause)
+    if (namespace !== null) {
+      map.set(namespace[1], { specifier, importedName: null, namespace: true })
+      return
+    }
     const braces = /\{([\s\S]*)\}/.exec(clause)
     if (!braces) return
     for (const part of braces[1].split(',')) {
@@ -173,6 +179,19 @@ const resolving = new Set()
 function resolveValue(file, name, depth = 0) {
   if (depth > 12) return undefined
   const key = `${file}::${name}`
+  // `ns.export` read of a whole-module import.
+  const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(name)
+  if (member !== null) {
+    const binding = bindingsOf(file).get(member[1])
+    if (binding?.namespace === true) {
+      const target = resolveFrom(file, binding.specifier)
+      if (target !== null) {
+        const value = resolveValue(target, member[2], depth + 1)
+        valueMemo.set(key, value)
+        return value
+      }
+    }
+  }
   if (valueMemo.has(key)) return valueMemo.get(key)
   if (resolving.has(key)) return undefined
   resolving.add(key)
@@ -211,7 +230,24 @@ function resolveValue(file, name, depth = 0) {
 }
 
 /** Evaluate an object/array literal, binding every resolvable identifier. */
+/** Replace `ns.export` reads of whole-module imports with their literal values. */
+function expandNamespaceMembers(file, text) {
+  let output = text
+  for (const [local, binding] of bindingsOf(file)) {
+    if (binding.namespace !== true) continue
+    const target = resolveFrom(file, binding.specifier)
+    if (target === null) continue
+    const pattern = new RegExp(`\\b${local.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.([A-Za-z_$][\\w$]*)`, 'g')
+    output = output.replace(pattern, (match, exported) => {
+      const value = resolveValue(target, exported)
+      return value === undefined ? match : JSON.stringify(value)
+    })
+  }
+  return output
+}
+
 function evaluateLiteral(file, text) {
+  text = expandNamespaceMembers(file, text)
   const names = []
   const values = []
   for (const identifier of identifiersIn(text)) {
@@ -237,6 +273,15 @@ function resolveString(file, expression) {
 function resolveLiteralText(file, expression, depth = 0) {
   if (depth > 12) return null
   const text = expression.trim()
+  const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(text)
+  if (member !== null) {
+    const binding = bindingsOf(file).get(member[1])
+    if (binding?.namespace === true) {
+      const target = resolveFrom(file, binding.specifier)
+      if (target !== null) return resolveLiteralText(target, member[2], depth + 1)
+    }
+    return null
+  }
   if (text.startsWith('{') || text.startsWith('[')) {
     return { file, text: sliceBalanced(text, 0) }
   }
@@ -298,7 +343,8 @@ function walk(dir, cb) {
   }
 }
 
-const packages = fs.readdirSync(mirror).filter(d => d.startsWith('dsh-client'))
+// extract.mjs mirrors every package that declares dsh.client, plus dsh-commands.
+const packages = fs.readdirSync(mirror)
 const namespaces = new Map()
 const failures = []
 
