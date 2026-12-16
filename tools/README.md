@@ -26,7 +26,7 @@ node check-client.mjs                                            # 5. 用樁替�
 
 `generate.mjs` 只覆寫它負責的檔案；`README.md`、`LICENSE`、`.gitignore` 是手動維護的，不會被清掉。
 
-改完 `client.js` 後，已安裝該外掛的機器需要重新載入頁面（用戶端 bundle 有快取），必要時重啟 DSH。發佈時打一個與 `package.json` 版本同名的 tag（例如 `v0.3.0-rc.2`），使用者就能用 `#v<版本>` 固定在對應 DSH 版本的譯文。
+改完 `client.js` 後，已安裝該外掛的機器需要重新載入頁面（用戶端 bundle 有快取），必要時重啟 DSH。發佈時打一個與 `package.json` 版本同名的 tag（例如 `v0.3.0-rc.3`），使用者就能用 `#v<版本>` 固定在對應 DSH 版本的譯文。
 
 ## 驗證
 
@@ -53,7 +53,7 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 
 ## 發佈流程
 
-版本號不用手改：重跑 1→4 步後 `package.json` 的 `version` 就是執行中的 DSH 版本，`engines.dsh` 則由 `generate.mjs` 的 `ENGINES_DSH` 提供（目前 `>=0.3.0-rc.1 <0.5.0`，換 DSH 線時要一起調整）。只修譯文、DSH 版本沒變時，用 `--bump-revision` 加修訂號（`0.3.0-rc.2` → `0.3.0-rc.2-1`，DSH 升版後自動歸零）。發佈時：
+版本號不用手改：重跑 1→4 步後 `package.json` 的 `version` 就是執行中的 DSH 版本，`engines.dsh` 則由 `generate.mjs` 的 `ENGINES_DSH` 提供（目前 `>=0.3.0-rc.1 <0.5.0`，換 DSH 線時要一起調整）。只修譯文、DSH 版本沒變時，用 `--bump-revision` 加修訂號（`0.3.0-rc.3` → `0.3.0-rc.3-1`，DSH 升版後自動歸零）。發佈時：
 
 ```sh
 node tools/generate.mjs --bump-revision   # 只修譯文時才需要
