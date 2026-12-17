@@ -6,12 +6,13 @@
 安裝後，在 **設定 → 一般 → 語言** 選擇「繁體中文」即可切換；所有畫面、面板、對話框立即更新，不需要重新載入頁面。
 
 - 語言代碼：`zh-TW`（BCP 47），標籤「繁體中文」，後備鏈 `zh-TW → zh → en`。
-- **版本號跟隨產生當時的 DSH 版本**（目前 `0.3.0-rc.3`），GitHub tag 同名（`v0.3.0-rc.3`），所以看版本就知這份譯文對應哪個介面。
+- **版本號跟隨產生當時的 DSH 版本**（目前 `0.3.0-rc.3-1`，即 DSH `0.3.0-rc.3` 的譯文修訂），GitHub tag 同名（`v0.3.0-rc.3-1`），所以看版本就知這份譯文對應哪個介面。
 - 套件宣告 `engines.dsh: ">=0.3.0-rc.1 <0.5.0"`；範圍外的 DSH 會拒絕載入這個語言包，避免出現一半新介面沒翻到的情況。
 - 只修譯文、不換 DSH 版本時，版本加修訂號（例如 `0.3.0-rc.3-1`，tag `v0.3.0-rc.3-1`）；DSH 一升版，修訂號自動歸零。
 - 覆蓋範圍：**91 個介面命名空間、4,660 條台灣用語譯文**（對話、聊天、側邊欄、設定全系列、外掛管理／市集、模型、排程、工作流、遠端連線、Connectors、朗讀、CUA、語音輸入、Forge 變更請求、LiveShare、統計、時間軸、Session 檢查器…）。
+- **第三方外掛通用回退**：其他外掛的介面若走 DSH 的 `ctx.locale`（`t()` 或 locale 字典），只提供 `zh`／`en` 而沒有 `zh-TW`，在繁體中文介面會用內嵌的 OpenCC（cn→twp）與同一份台灣用語表把缺少的詞條本機轉成繁體，不需要每個外掛各自準備字典。作者提供的 `zh-TW` 譯文優先；本語言包自己的 91 個命名空間不會被通用轉換二次改寫。
 - 內建外掛清單的標題與說明（來自各套件自己的 locale 檔）另外收了 **613 條**對照（含 Profile 內安裝的外掛，如 Linear 等官方選用外掛的標題與說明），透過包裝 `resolveText` 套用，所以「設定 → 內建外掛」的卡片也是繁體。
-- 未翻譯或新版新增的詞條會回退到簡體中文，不會顯示原始鍵名。
+- 未收錄的內建詞條或新版新增詞條會回退到簡體中文；第三方外掛缺少 `zh-TW` 的詞條則由通用回退轉換。
 - 沒有相依套件、沒有建置步驟、沒有安裝腳本，只有預先打包好的 `client.js`。
 
 ## 安裝
@@ -23,7 +24,7 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.3.0-rc.3
+  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.3.0-rc.3-1
   ```
 
   帶 tag 會固定在那個 DSH 版本對應的譯文；省略 `#<tag>` 則跟 `main` 的最新內容（`main` 只從 `release` 快轉，兩者內容一致）。
@@ -48,7 +49,7 @@ dsh plugin --profile desktop add /absolute/path/to/zh-tw-locale
 ### 方式 C：打包成 tarball
 
 ```sh
-pnpm pack            # 產生 dsh-locale-zh-tw-<版本>.tgz（內容由 package.json 的 files 決定；約 49 KB）
+pnpm pack            # 產生 dsh-locale-zh-tw-<版本>.tgz（內容由 package.json 的 files 決定；約 0.6 MB）
 dsh plugin --profile desktop add ./dsh-locale-zh-tw-<版本>.tgz
 ```
 
@@ -85,7 +86,8 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 - **只翻譯介面**。Agent 的回覆語言由對話內容與系統提示決定，本語言包不影響它；若需要 Agent 一律用繁體中文，請改 Agent 預設（preset）的指示。
 - 詞條取自產生當時的 DSH 版本（`0.3.0-rc.3` 的介面詞條）。DSH 升級後新增的詞條未收錄時會回退簡體。
 - 套件文字的翻譯是包裝 Client 端 `resolveText` 實作的，不是官方支援的語言包介面；若未來的 DSH 改掉這個方法，該部分會退回簡體，其餘介面翻譯不受影響。
-- 之後才安裝的第三方外掛，其標題／說明只有該套件自己提供的語言（通常 en／zh），不會被這份對照表覆蓋（除非它自己也提供 `zh-TW`）。
+- 第三方外掛的標題／說明若提供 en／zh，會經 `resolveText` 的簡→繁回退處理；只有英文時維持原文。`meta.detail` 文件（Markdown／預覽圖）不翻譯。
+- **通用外掛回退只處理走 DSH locale 的字串**。直接寫在元件、後端回傳或第三方套件內容裡而沒有呼叫 `t()`／locale 字典的文字不會被轉換；只有英文而沒有中文詞條的外掛也不會被自動英譯成中文。通用轉換使用本機 OpenCC 與台灣用語表，仍可能與作者用語或專有名詞不同；需要精確措辭時，仍以作者提供的 `zh-TW` 字典為準。
 - 為了接住 Host 端直接產生、不經 Client 字典的文字（外掛 metadata、MCP 帳號卡片、伺服器標籤），語言包內建一份 **執行期簡→繁對照表**（124 組台灣用語＋2,644 個單字轉換），在 `resolveText` 取得簡體結果時就地轉換；`meta.detail` 文件（Markdown／預覽圖）仍不翻譯。
 - 權限控制在「沙箱／核准設定不符合任何預設」時，DSH Host 會回傳硬編碼英文的 `Custom`；本語言包另外包裝了 Client 的權限目錄回應，把它顯示為「自訂／目前的沙箱與核准設定不符合任何預設」（實驗性，可能需要重新載入頁面一次才會生效）。
 - 輸入框的右鍵選單由 Electron 桌面主程序以 menu role 建立，macOS 上標籤固定英文（實測不受 `--lang` 或系統語言影響）。本語言包改在網頁層接管**可編輯欄位**的右鍵，顯示「復原／重做／剪下／複製／貼上／全選」；貼上走非同步剪貼簿 API（優先保留 HTML 與檔案）。只在 zh-TW active 時接管，其他右鍵選單（訊息文字、側欄等）維持原生或 DSH 自己的實作。實驗性：少數輸入法或富文字情境的行為可能與原生選單略有差異。
@@ -98,6 +100,7 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 | `index.js`、`cordis.patch.yml` | Host 半與 bundle 層；Host 半不做事，文案都在 `client.js` |
 | `locale/*.json` | 外掛管理頁的顯示文字（`en`、`zh`、`zh-TW`） |
 | `icon.svg` | 外掛清單圖示 |
+| `THIRD_PARTY_NOTICES.md` | 內嵌 `opencc-js` 的第三方授權 |
 | `tools/` | 字典產生器與驗證腳本，**不會被打包**給使用者 |
 | `BRANCHING.md` | 分支規範（elf-team-rule 第 3 種：自有專案） |
 | `.github/workflows/check.yml` | CI：語法、字典結構、註冊契約、打包內容、SVG、tag 對應 |
@@ -105,6 +108,8 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 ## 重新產生（DSH 升級後補譯）
 
 `client.js` 的字典是由已安裝的 DSH 介面詞條產生：解析每個 `ctx.locale.register(...)` 的命名空間與簡體詞條，再以 OpenCC（cn→twp 台灣正體）轉換並套用台灣用語表（外掛、設定、檔案、逾時、核准、儲存、唯讀、相依、串流…）。
+
+`generate.mjs` 也會用 esbuild 把 `opencc-js` 的 cn→twp 轉換器與台灣用語表打包進 `client.js`，供第三方外掛缺少 `zh-TW` 詞條時的通用回退使用；安裝端仍然只有預先打包好的 `client.js`，不需要建置。
 
 產生器在 `tools/`（[tools/README.md](tools/README.md)），它會把執行中的 DSH 版本寫進 `package.json` 的 `version` 與 `client.js` 的註解，所以升版不用手改；同時會重新收集所有隨附套件的顯示文字（上面的 613 條）一起轉換。完整指令：
 
@@ -157,3 +162,4 @@ CI 在 `main`／`dev` 的 push、pull request 與 `v*` tag 時執行以上檢查
 
 - 本套件以 MIT 授權釋出，詳見 [LICENSE](LICENSE)。
 - 譯文衍生自 DeepSeek Harness 隨附的簡體中文介面詞條（MIT，Copyright (c) 2026 DeepSeek）。
+- `client.js` 內嵌 [opencc-js](https://github.com/nk2028/opencc-js) 1.4.2（MIT 與 Apache-2.0，字典資料衍生自 `opencc-data`）；授權全文見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
