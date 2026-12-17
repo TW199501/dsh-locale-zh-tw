@@ -20,6 +20,7 @@ const REQUIRED = [
   'cordis.patch.yml',
   'icon.svg',
   'README.md',
+  'THIRD_PARTY_NOTICES.md',
   'LICENSE',
   'locale/en.json',
   'locale/zh.json',

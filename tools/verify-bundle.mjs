@@ -195,6 +195,8 @@ if (exists('client.js')) {
   if (!client.includes('自訂')) fail('client.js: permission catalog wrapper has no translation')
   if (!client.includes('fallbackTranslate')) fail('client.js: no host text fallback')
   if (!client.includes('FALLBACK_CHARS')) fail('client.js: no fallback character table')
+  if (!client.includes('RUNTIME_OPENCC')) fail('client.js: no runtime OpenCC fallback for plugin dictionaries')
+  if (!client.includes('zh-tw-locale: plugin dictionary fallback')) fail('client.js: no plugin dictionary fallback registration')
   if (!client.includes('installComposerContextMenu')) fail('client.js: no composer context menu')
   for (const label of ['復原', '重做', '剪下', '複製', '貼上', '全選']) {
     if (!client.includes(`'${label}'`)) fail(`client.js: composer menu is missing the ${label} label`)

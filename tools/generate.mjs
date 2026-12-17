@@ -4,6 +4,8 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { build } from 'esbuild'
+import { OVERRIDES } from './lib/terminology.mjs'
 
 const here = import.meta.dirname
 // tools/ sits inside the package, so the repository root is also the package root.
@@ -56,6 +58,32 @@ const metaPath = path.join(here, 'out/meta-zh-tw.json')
 const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
 const s2tPath = path.join(here, 'out/s2t.json')
 const fallback = fs.existsSync(s2tPath) ? JSON.parse(fs.readFileSync(s2tPath, 'utf8')) : { phrases: [], chars: {} }
+
+// The runtime converter is only used for third-party dictionary keys that have
+// no zh-TW entry. Bundle the same OpenCC cn→twp converter used for the
+// generated dictionaries so those strings get the same Taiwan wording without
+// requiring every plugin to ship its own zh-TW dictionary. esbuild is a build
+// tool only; the generated bundle is still a single plain client.js.
+const runtimeOpenCCResult = await build({
+  stdin: {
+    contents: `import * as OpenCC from 'opencc-js/cn2t'
+export const convert = OpenCC.Converter({ from: 'cn', to: 'twp' })
+`,
+    resolveDir: here,
+    sourcefile: 'runtime-opencc-entry.mjs',
+  },
+  bundle: true,
+  format: 'iife',
+  globalName: '__DSH_ZH_TW_OPENCC__',
+  platform: 'browser',
+  target: 'es2018',
+  charset: 'utf8',
+  legalComments: 'none',
+  minify: true,
+  write: false,
+})
+const runtimeOpenCC = runtimeOpenCCResult.outputFiles[0]?.text?.trim()
+if (!runtimeOpenCC) throw new Error('failed to build the runtime OpenCC converter')
 
 const original = new Map()
 for (const entry of JSON.parse(fs.readFileSync(path.join(here, 'out/namespaces.json'), 'utf8'))) {
@@ -115,7 +143,7 @@ write('package.json', `${JSON.stringify({
     './locale/*.json': './locale/*.json',
     './icon': './icon.svg',
   },
-  files: ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md'],
+  files: ['index.js', 'client.js', 'cordis.patch.yml', 'locale/*.json', 'icon.svg', 'README.md', 'THIRD_PARTY_NOTICES.md'],
   dsh: {
     bundle: { patch: './cordis.patch.yml' },
     client: { platform: 'web', immediately: true, inject: ['@deepseek-ai/dsh-client-locale'] },
@@ -144,6 +172,11 @@ const clientSource = `/**
  * dictionary: built-in plugin titles and descriptions arrive as English plus
  * Simplified Chinese maps, so they are translated after resolveText picks the
  * Simplified entry.
+ *
+ * Third-party plugins that register only a zh dictionary still fall back to
+ * Simplified Chinese. RUNTIME_OPENCC supplies the same OpenCC cn→twp +
+ * Taiwan-terms conversion for namespaces this pack does not own; explicit
+ * zh-TW translations always win. The bundled converter is opencc-js v1.4.2.
  */
 ${composerMenu}
 
@@ -155,6 +188,11 @@ window.__ModuleLoader__.load({
     const FALLBACK_PHRASES = ${JSON.stringify(fallback.phrases, null, 0)}
     const FALLBACK_CHARS = ${JSON.stringify(fallback.chars, null, 0)}
     const LOCALE_ID = 'zh-TW'
+    const RUNTIME_TERMS = ${JSON.stringify(OVERRIDES, null, 0)}
+    const RUNTIME_OPENCC = (() => {
+${runtimeOpenCC.split('\n').map(line => `      ${line}`).join('\n')}
+      return __DSH_ZH_TW_OPENCC__.convert
+    })()
 
     /** Convert Host-localized text that Client dictionaries never see. */
     const fallbackTranslate = text => {
@@ -167,6 +205,52 @@ window.__ModuleLoader__.load({
       let converted = ''
       for (const char of output) converted += FALLBACK_CHARS[char] ?? char
       return converted
+    }
+
+    /** Apply the Taiwan terminology pass after RUNTIME_OPENCC converted a string. */
+    const applyRuntimeTerms = text => {
+      for (const [from, to] of RUNTIME_TERMS) {
+        if (!text.includes(from)) continue
+        if (!to.includes(from)) {
+          text = text.split(from).join(to)
+          continue
+        }
+        // 工作流→工作流程 and 程序→處理程序 contain their own source. Never
+        // replace inside an occurrence that already uses the target spelling.
+        let output = ''
+        let index = 0
+        while (index < text.length) {
+          if (text.startsWith(to, index)) {
+            output += to
+            index += to.length
+          } else if (text.startsWith(from, index)) {
+            output += to
+            index += from.length
+          } else {
+            output += text[index]
+            index += 1
+          }
+        }
+        text = output
+      }
+      return text
+    }
+
+    /** Convert a value from a zh fallback using the same pipeline as convert.mjs. */
+    const convertPluginText = text => {
+      if (typeof text !== 'string' || !/[一-鿿]/.test(text)) return text
+      return applyRuntimeTerms(RUNTIME_OPENCC(text))
+    }
+
+    const convertedFallbackCache = new Map()
+    const convertMissingTranslation = (namespace, key, source) => {
+      const cacheKey = namespace + '|' + key
+      const hit = convertedFallbackCache.get(cacheKey)
+      if (hit !== undefined && hit.source === source) return hit.value
+      const value = convertPluginText(source)
+      convertedFallbackCache.set(cacheKey, { source, value })
+      if (convertedFallbackCache.size > 2048) convertedFallbackCache.delete(convertedFallbackCache.keys().next().value)
+      return value
     }
     return {
       inject: ['locale'],
@@ -181,6 +265,31 @@ window.__ModuleLoader__.load({
             \`zh-tw-locale: \${namespace}\`,
           )
         }
+        // Plugins that register only their own zh / en (and sometimes ru)
+        // dictionaries fall back to Simplified Chinese when zh-TW is active.
+        // Wrap the lookup used by translate(): when an explicit zh-TW value is
+        // absent, convert the zh fallback locally. This pack's own namespaces
+        // and any explicit zh-TW translations win, other locales are untouched,
+        // and translate() still substitutes the {placeholders} afterwards so
+        // user data is never converted.
+        ctx.effect(() => {
+          const locale = ctx.locale
+          const previousLookup = locale.lookup
+          if (typeof previousLookup !== 'function') return
+          const wrappedLookup = function (namespace, key, chain) {
+            const value = previousLookup.call(this, namespace, key, chain)
+            if (typeof value !== 'string' || !Array.isArray(chain)) return value
+            if (String(chain[0]).toLowerCase() !== LOCALE_ID.toLowerCase()) return value
+            if (locale.getSnapshot().active !== LOCALE_ID) return value
+            if (Object.prototype.hasOwnProperty.call(DICTIONARIES, namespace)) return value
+            if (previousLookup.call(this, namespace, key, [LOCALE_ID]) !== undefined) return value
+            return convertMissingTranslation(namespace, key, value)
+          }
+          locale.lookup = wrappedLookup
+          return () => {
+            if (locale.lookup === wrappedLookup) locale.lookup = previousLookup
+          }
+        }, 'zh-tw-locale: plugin dictionary fallback')
         // Package metadata (built-in plugin cards, plugin rows) resolves through
         // resolveText, whose maps carry no zh-TW entry. Translate the resolved
         // Simplified string while this locale is active, and restore on unload.
@@ -238,6 +347,21 @@ window.__ModuleLoader__.load({
 `
 write('client.js', clientSource)
 
+const openccLicense = fs.readFileSync(path.join(here, 'node_modules/opencc-js/LICENSE'), 'utf8').trimEnd()
+const openccNotices = fs.readFileSync(path.join(here, 'node_modules/opencc-js/THIRD_PARTY_LICENSES.md'), 'utf8').trimEnd()
+write('THIRD_PARTY_NOTICES.md', [
+  '# Third-party notices',
+  '',
+  'The generated client.js embeds opencc-js 1.4.2 for the runtime Simplified-to-Traditional conversion used when a plugin has no zh-TW dictionary.',
+  '',
+  '## opencc-js',
+  '',
+  openccLicense,
+  '',
+  openccNotices,
+  '',
+].join('\n'))
+
 write('locale/en.json', `${JSON.stringify({
   meta: {
     title: 'Traditional Chinese interface',
@@ -279,4 +403,5 @@ console.log('version:', version, revision === 0 ? '' : `(harness ${harness.versi
 console.log('namespaces:', Object.keys(dictionaries).length, 'entries:', entries, 'skipped (identical):', skipped)
 console.log('package text:', Object.keys(hostText).length, 'translated strings')
 console.log('fallback table: phrases', fallback.phrases.length, '| chars', Object.keys(fallback.chars).length)
+console.log('runtime OpenCC bytes:', runtimeOpenCC.length)
 console.log('client.js bytes:', fs.statSync(path.join(packageDir, 'client.js')).size)

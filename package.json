@@ -1,6 +1,6 @@
 {
   "name": "dsh-locale-zh-tw",
-  "version": "0.3.0-rc.3",
+  "version": "0.3.0-rc.3-1",
   "private": true,
   "type": "module",
   "description": "Traditional Chinese (Taiwan) interface language for DeepSeek Harness 0.3.0-rc.3.",
@@ -20,7 +20,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "dsh": {
     "bundle": {
