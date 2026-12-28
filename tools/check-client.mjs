@@ -58,18 +58,26 @@ const originalResolveText = resolveText
 
 // Stub of the Host permission catalog remote: the derived `custom` state ships
 // with hardcoded English name and description.
-const presetService = {
-  catalog: async () => ({
-    ok: true,
-    value: {
-      options: [
-        { value: 'custom', name: 'Custom', description: 'Current sandbox and approval settings do not match a preset.' },
-        { value: 'read-only', name: 'Read-only', description: 'Nothing may be written.' },
-      ],
-    },
-  }),
-}
-const originalCatalog = presetService.catalog
+const presetService = {}
+// The Client Remote namespace installs its methods as configurable getters that
+// return a fresh callable on every read (RemoteNamespaceService in
+// dsh-api-gateway), so the wrapper has to redefine the accessor.
+Object.defineProperty(presetService, 'catalog', {
+  configurable: true,
+  enumerable: true,
+  get() {
+    return async () => ({
+      ok: true,
+      value: {
+        options: [
+          { value: 'custom', name: 'Custom', description: 'Current sandbox and approval settings do not match a preset.' },
+          { value: 'read-only', name: 'Read-only', description: 'Nothing may be written.' },
+        ],
+      },
+    })
+  },
+})
+const originalCatalog = Object.getOwnPropertyDescriptor(presetService, 'catalog')
 
 const ctx = {
   effect(fn) {
@@ -78,9 +86,9 @@ const ctx = {
     return dispose
   },
   inject(deps, callback) {
-    if (!deps.includes('remote.permissionPresets')) return
+    if (!deps.includes('remote:permissionPresets')) return
     callback({
-      get: key => (key === 'remote.permissionPresets' ? presetService : undefined),
+      get: key => (key === 'remote:permissionPresets' ? presetService : undefined),
       effect: fn => {
         const dispose = fn()
         disposers.push(dispose)
@@ -278,7 +286,8 @@ for (const failure of failures.slice(0, 20)) console.log('  ', failure)
 // Disposing must restore the shared service method.
 for (const dispose of disposers.reverse()) dispose()
 if (ctx.locale.resolveText !== originalResolveText) failures.push('dispose did not restore resolveText')
-if (presetService.catalog !== originalCatalog) failures.push('dispose did not restore the permission catalog')
+const restoredCatalog = Object.getOwnPropertyDescriptor(presetService, 'catalog')
+if (restoredCatalog === undefined || restoredCatalog.get !== originalCatalog.get || restoredCatalog.enumerable !== originalCatalog.enumerable || restoredCatalog.configurable !== originalCatalog.configurable) failures.push('dispose did not restore the permission catalog')
 if (ctx.locale.lookup !== originalLookup) failures.push('dispose did not restore lookup')
 if (translatedBeforeApply('about') !== '关于') failures.push('dispose left the generic fallback active')
 if (failures.length > 0) {

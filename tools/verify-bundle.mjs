@@ -191,7 +191,8 @@ if (exists('client.js')) {
     }
   }
   if (!client.includes('resolveText')) fail('client.js: no resolveText wrapper for package text')
-  if (!client.includes('remote.permissionPresets')) fail('client.js: no permission catalog wrapper')
+  if (!client.includes('remote:permissionPresets')) fail('client.js: no permission catalog wrapper')
+  if (!client.includes("getOwnPropertyDescriptor(service, 'catalog')")) fail('client.js: permission catalog wrapper does not handle accessor methods')
   if (!client.includes('自訂')) fail('client.js: permission catalog wrapper has no translation')
   if (!client.includes('fallbackTranslate')) fail('client.js: no host text fallback')
   if (!client.includes('FALLBACK_CHARS')) fail('client.js: no fallback character table')
