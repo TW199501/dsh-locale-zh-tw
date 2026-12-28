@@ -51,7 +51,7 @@ const version = revision === 0 ? harness.version : `${harness.version}-${revisio
 
 // The bundle ships dictionaries for the DSH line it was generated from; widen
 // this range when a newer DSH line arrives.
-const ENGINES_DSH = '>=0.3.0-rc.1 <0.5.0'
+const ENGINES_DSH = '>=0.4.0-rc.1 <0.5.0'
 
 const composerMenu = fs.readFileSync(path.join(here, 'parts/composer-menu.js'), 'utf8').trimEnd()
 const metaPath = path.join(here, 'out/meta-zh-tw.json')
@@ -309,30 +309,53 @@ ${runtimeOpenCC.split('\n').map(line => `      ${line}`).join('\n')}
         // The derived \`custom\` permission preset reaches the Client with a
         // hardcoded English name and description from the Host. Rewrite that one
         // option in the catalog response, and restore the method on unload.
-        ctx.inject(['remote.permissionPresets'], child => {
-          const service = child.get('remote.permissionPresets')
+        ctx.inject(['remote:permissionPresets'], child => {
+          const service = child.get('remote:permissionPresets')
           if (typeof service?.catalog !== 'function') return
           child.effect(() => {
-            const previous = service.catalog
-            try {
-              service.catalog = function (...args) {
-                return Promise.resolve(previous.apply(this, args)).then(result => {
-                  if (ctx.locale.getSnapshot().active !== LOCALE_ID) return result
-                  const options = result?.value?.options
-                  if (result?.ok !== true || !Array.isArray(options)) return result
-                  let changed = false
-                  const translated = options.map(option => {
-                    if (option?.value !== 'custom' || option?.name !== 'Custom') return option
-                    changed = true
-                    return { ...option, name: '自訂', description: '目前的沙箱與核准設定不符合任何預設。' }
-                  })
-                  return changed ? { ...result, value: { ...result.value, options: translated } } : result
-                })
-              }
-            } catch {
-              return () => {}
+            // The Client Remote namespace installs its methods as configurable
+            // getters that return a fresh callable on each read (RemoteNamespaceService
+            // in dsh-api-gateway), so assigning over the method does nothing.
+            // Redefine the accessor and restore the original descriptor on unload.
+            const descriptor = Object.getOwnPropertyDescriptor(service, 'catalog')
+            if (descriptor === undefined) return () => {}
+            const read = descriptor.get === undefined
+              ? () => descriptor.value
+              : () => descriptor.get.call(service)
+            const translateResult = result => {
+              if (ctx.locale.getSnapshot().active !== LOCALE_ID) return result
+              const options = result?.value?.options
+              if (result?.ok !== true || !Array.isArray(options)) return result
+              let changed = false
+              const translated = options.map(option => {
+                if (option?.value !== 'custom' || option?.name !== 'Custom') return option
+                changed = true
+                return { ...option, name: '自訂', description: '目前的沙箱與核准設定不符合任何預設。' }
+              })
+              return changed ? { ...result, value: { ...result.value, options: translated } } : result
             }
-            return () => { service.catalog = previous }
+            if (descriptor.get !== undefined) {
+              Object.defineProperty(service, 'catalog', {
+                configurable: true,
+                enumerable: descriptor.enumerable,
+                get() {
+                  const original = read()
+                  return function (...args) {
+                    return Promise.resolve(original.apply(service, args)).then(translateResult)
+                  }
+                },
+              })
+            } else {
+              Object.defineProperty(service, 'catalog', {
+                configurable: descriptor.configurable,
+                enumerable: descriptor.enumerable,
+                writable: descriptor.writable,
+                value: function (...args) {
+                  return Promise.resolve(descriptor.value.apply(this, args)).then(translateResult)
+                },
+              })
+            }
+            return () => { Object.defineProperty(service, 'catalog', descriptor) }
           }, 'zh-tw-locale: permission preset text')
         })
 
