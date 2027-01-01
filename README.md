@@ -6,12 +6,12 @@
 安裝後，在 **設定 → 一般 → 語言** 選擇「繁體中文」即可切換；所有畫面、面板、對話框立即更新，不需要重新載入頁面。
 
 - 語言代碼：`zh-TW`（BCP 47），標籤「繁體中文」，後備鏈 `zh-TW → zh → en`。
-- **版本號跟隨產生當時的 DSH 版本**（目前 `0.4.0-rc.1`），GitHub tag 同名（`v0.4.0-rc.1`），所以看版本就知這份譯文對應哪個介面。
+- **版本號跟隨產生當時的 DSH 版本**（目前 `0.4.0-rc.2`），GitHub tag 同名（`v0.4.0-rc.2`），所以看版本就知這份譯文對應哪個介面。
 - 套件宣告 `engines.dsh: ">=0.4.0-rc.1 <0.5.0"`；範圍外的 DSH 會拒絕載入這個語言包，避免出現一半新介面沒翻到的情況。
-- 只修譯文、不換 DSH 版本時，版本加修訂號（例如 `0.4.0-rc.1-1`，tag `v0.4.0-rc.1-1`）；DSH 一升版，修訂號自動歸零。
+- 只修譯文、不換 DSH 版本時，版本加修訂號（例如 `0.4.0-rc.2-1`，tag `v0.4.0-rc.2-1`）；DSH 一升版，修訂號自動歸零。
 - 覆蓋範圍：**91 個介面命名空間、4,742 條台灣用語譯文**（對話、聊天、側邊欄、設定全系列、外掛管理／市集、模型、排程、工作流、遠端連線、Connectors、朗讀、CUA、語音輸入、Forge 變更請求、LiveShare、統計、時間軸、Session 檢查器…）。
 - **第三方外掛通用回退**：其他外掛的介面若走 DSH 的 `ctx.locale`（`t()` 或 locale 字典），只提供 `zh`／`en` 而沒有 `zh-TW`，在繁體中文介面會用內嵌的 OpenCC（cn→twp）與同一份台灣用語表把缺少的詞條本機轉成繁體，不需要每個外掛各自準備字典。作者提供的 `zh-TW` 譯文優先；本語言包自己的 91 個命名空間不會被通用轉換二次改寫。
-- 內建外掛清單的標題與說明（來自各套件自己的 locale 檔）另外收了 **614 條**對照（含 Profile 內安裝的外掛，如 Linear 等官方選用外掛的標題與說明），透過包裝 `resolveText` 套用，所以「設定 → 內建外掛」的卡片也是繁體。
+- 內建外掛清單的標題與說明（來自各套件自己的 locale 檔）另外收了 **613 條**對照（含 Profile 內安裝的外掛，如 Linear 等官方選用外掛的標題與說明），透過包裝 `resolveText` 套用，所以「設定 → 內建外掛」的卡片也是繁體。
 - 未收錄的內建詞條或新版新增詞條會回退到簡體中文；第三方外掛缺少 `zh-TW` 的詞條則由通用回退轉換。
 - 沒有相依套件、沒有建置步驟、沒有安裝腳本，只有預先打包好的 `client.js`。
 
@@ -24,7 +24,7 @@
 - **命令列**：
 
   ```sh
-  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.4.0-rc.1
+  dsh plugin --profile desktop add github:TW199501/dsh-locale-zh-tw#v0.4.0-rc.2
   ```
 
   帶 tag 會固定在那個 DSH 版本對應的譯文；省略 `#<tag>` 則跟 `main` 的最新內容（`main` 只從 `release` 快轉，兩者內容一致）。
@@ -70,7 +70,7 @@ dsh plugin --profile desktop add ./dsh-locale-zh-tw-<版本>.tgz
   ```
 
 - 以完整 40 字元 commit 安裝時，外掛頁的該項目會提供「更新」，可換到指定的新 commit。
-- 版本有三段式以上的 tag 時（如 `v0.4.0-rc.1-1`），那是同一個 DSH 版本下的譯文修訂，直接用該 tag 安裝即可。
+- 版本有三段式以上的 tag 時（如 `v0.4.0-rc.2-1`），那是同一個 DSH 版本下的譯文修訂，直接用該 tag 安裝即可。
 - DSH 升級後若出現未翻譯的新詞條，介面仍會顯示簡體中文；要補譯請見「重新產生」。
 
 ## 移除
@@ -84,7 +84,7 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 ## 限制
 
 - **只翻譯介面**。Agent 的回覆語言由對話內容與系統提示決定，本語言包不影響它；若需要 Agent 一律用繁體中文，請改 Agent 預設（preset）的指示。
-- 詞條取自產生當時的 DSH 版本（`0.4.0-rc.1` 的介面詞條）。DSH 升級後新增的詞條未收錄時會回退簡體。
+- 詞條取自產生當時的 DSH 版本（`0.4.0-rc.2` 的介面詞條）。DSH 升級後新增的詞條未收錄時會回退簡體。
 - 套件文字的翻譯是包裝 Client 端 `resolveText` 實作的，不是官方支援的語言包介面；若未來的 DSH 改掉這個方法，該部分會退回簡體，其餘介面翻譯不受影響。
 - 第三方外掛的標題／說明若提供 en／zh，會經 `resolveText` 的簡→繁回退處理；只有英文時維持原文。`meta.detail` 文件（Markdown／預覽圖）不翻譯。
 - **通用外掛回退只處理走 DSH locale 的字串**。直接寫在元件、後端回傳或第三方套件內容裡而沒有呼叫 `t()`／locale 字典的文字不會被轉換；只有英文而沒有中文詞條的外掛也不會被自動英譯成中文。通用轉換使用本機 OpenCC 與台灣用語表，仍可能與作者用語或專有名詞不同；需要精確措辭時，仍以作者提供的 `zh-TW` 字典為準。
@@ -111,7 +111,7 @@ dsh plugin --profile desktop remove dsh-locale-zh-tw
 
 `generate.mjs` 也會用 esbuild 把 `opencc-js` 的 cn→twp 轉換器與台灣用語表打包進 `client.js`，供第三方外掛缺少 `zh-TW` 詞條時的通用回退使用；安裝端仍然只有預先打包好的 `client.js`，不需要建置。
 
-產生器在 `tools/`（[tools/README.md](tools/README.md)），它會把執行中的 DSH 版本寫進 `package.json` 的 `version` 與 `client.js` 的註解，所以升版不用手改；同時會重新收集所有隨附套件的顯示文字（上面的 614 條）一起轉換。完整指令：
+產生器在 `tools/`（[tools/README.md](tools/README.md)），它會把執行中的 DSH 版本寫進 `package.json` 的 `version` 與 `client.js` 的註解，所以升版不用手改；同時會重新收集所有隨附套件的顯示文字（上面的 613 條）一起轉換。完整指令：
 
 ```sh
 cd tools
@@ -136,7 +136,7 @@ cd .. && node tools/verify-bundle.mjs && node tools/check-client.mjs
 發佈：
 
 ```sh
-# 只修譯文、DSH 版本沒變時，先升修訂號（0.4.0-rc.1 → 0.4.0-rc.1-1）
+# 只修譯文、DSH 版本沒變時，先升修訂號（0.4.0-rc.2 → 0.4.0-rc.2-1）
 node tools/generate.mjs --bump-revision
 
 node tools/release.mjs --dry-run   # 確認會打哪個 tag
