@@ -1,0 +1,213 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# Added: one review per PR at a time. A new push cancels the review still
+# running on the previous commit, which would otherwise spend quota commenting
+# on code that is already outdated.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: review
+    # Bot-authored pull requests are skipped rather than failed (a human
+    # reviews their diff). Dependabot's PRs cannot read repository secrets by
+    # design, so the token would always arrive empty. A skipped job still
+    # satisfies a required status check.
+    # Draft PRs are skipped too; `ready_for_review` above triggers the review
+    # once the author marks the PR ready, so no review is spent on work in
+    # progress.
+    # Note: PRs opened from another fork cannot read repository secrets either,
+    # so the review step fails for them; review those by hand.
+    if: ${{ !endsWith(github.actor, '[bot]') && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    # A stuck review is cancelled after 30 minutes instead of running to
+    # GitHub's 6-hour job limit on subscription quota.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 1
+
+      # Draws on the Claude subscription. Swap to `anthropic_api_key` with an
+      # ANTHROPIC_API_KEY secret to bill an API account instead — pass exactly
+      # one of the two; passing both only earns a warning for whichever secret
+      # does not exist.
+      # Requires the repository secret CLAUDE_CODE_OAUTH_TOKEN.
+      - uses: anthropics/claude-code-action@f27be6b65a4652f08a2ba3cff79114829b588967 # v1.0.252
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Keep one summary comment per PR instead of a new one per push, so
+          # fixed findings do not pile up under the PR.
+          use_sticky_comment: true
+          # Do not put Claude-authored text in the public log or step summary.
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. Reply in Traditional Chinese (Taiwan).
+            This is dsh-locale-zh-tw: a DeepSeek Harness (DSH) desktop plugin
+            that adds a Traditional Chinese (Taiwan) interface language
+            (zh-TW) by registering generated dictionaries and a few runtime
+            wrappers.
+
+            Repository map:
+            - client.js
+              Generated bundle, committed; never hand-edit it. It contains the
+              generated namespace dictionaries, HOST_TEXT (package metadata),
+              the OpenCC runtime fallback table, the third-party-plugin
+              dictionary fallback (wraps locale.lookup), the resolveText
+              wrapper, the permission catalog wrapper
+              (ctx.inject(['remote:permissionPresets'])) and the composer
+              context menu (from tools/parts/composer-menu.js).
+            - tools/
+              extract.mjs   Electron ASAR-aware fs: mirrors every package that
+                            declares dsh.client (not just dsh-client-* names)
+                            into tools/mirror and collects locale/zh.json
+                            metadata from the installation and the profile.
+              build-pack.mjs static resolver for ctx.locale.register(...)
+                            calls; handles namespace imports (import * as ns /
+                            ns.en). Writes out/namespaces.json.
+              convert.mjs   OpenCC cn->twp plus the Taiwan terminology list;
+                            writes out/zh-tw.json and out/s2t.json.
+              generate.mjs  emits client.js, package.json (version = DSH
+                            version, engines.dsh = ENGINES_DSH),
+                            cordis.patch.yml, locale/*.json and icon.svg;
+                            bundles opencc-js via esbuild; has --bump-revision.
+              lib/terminology.mjs  Taiwan wording overrides and runtime
+                            fallback phrases.
+              parts/composer-menu.js  page-level context menu for editable
+                            fields only.
+              check-client.mjs, verify-bundle.mjs, check-pack.mjs, release.mjs
+                            pure Node checks run by CI (no installed deps).
+            - locale/en.json, locale/zh.json, locale/zh-TW.json
+              Plugin-manager display text; keep all three in sync.
+            - THIRD_PARTY_NOTICES.md
+              attribution for bundled opencc-js; update it when a third-party
+              runtime dependency is added or changed.
+            - .github/workflows/check.yml
+              verify (syntax, verify-bundle, check-client, check-pack, icon),
+              release on v* tags (release.mjs --check), notify-index on main
+              pushes.
+            - BRANCHING.md
+              branch conventions.
+
+            Check these first:
+            - Generated files must match their sources: a DSH-upgrade PR must
+              include the tools change (if any) and everything regenerated by
+              `node tools/generate.mjs` (folded into client.js and package.json).
+              Do not hand-edit client.js; generated JSON literals sit on one
+              line, so judge them against tools/out and the generator.
+            - Version invariants: package.json.version follows the DSH version
+              that produced the dictionaries (a same-version translation fix
+              bumps the revision, e.g. 0.4.0-rc.2-1, via
+              generate.mjs --bump-revision); the git tag must equal that version
+              (release.mjs --check). engines.dsh must accept the target DSH
+              prerelease: SemVer prerelease matching only works against a
+              comparator on the same major.minor.patch tuple, so a lower bound
+              from an older minor (e.g. >=0.3.0-rc.1) will NOT match 0.4.0-rc.1
+              — it needs >=0.4.0-rc.1 <0.5.0.
+            - Runtime wrappers must gate on the active locale being zh-TW
+              (getSnapshot().active) and restore what they replaced on dispose:
+              locale.lookup, locale.resolveText, and above all the permission
+              catalog method. That remote method is installed with
+              Object.defineProperty as a configurable getter (dsh-api-gateway
+              RemoteNamespaceService) — assigning service.catalog does nothing;
+              the wrapper must redefine the accessor and restore the original
+              descriptor on unload. The dependency key is
+              remote:permissionPresets since DSH 0.4.0; dotted
+              remote.permissionPresets is only a temporary compatibility alias.
+            - Translation safety: dictionary strings come from DSH's zh
+              dictionary via OpenCC cn->twp plus tools/lib/terminology.mjs;
+              translations must preserve {placeholder} names and resolveText
+              must not alter literal strings (it receives both LocalizedText
+              maps and plain strings). The exact HOST_TEXT table wins over the
+              phrase/char fallback. The third-party dictionary fallback must
+              skip this pack's own namespaces and explicit zh-TW values, only
+              run while zh-TW is active, and restore lookup on dispose.
+            - Composer context menu: editable fields only (never passwords),
+              only while zh-TW is active, closes on Escape/outside/scroll/blur
+              and removes all listeners on dispose; paste should keep
+              HTML/files through the async clipboard API with a text fallback;
+              other native menus must not be taken over.
+            - Extraction coverage: do not regress to scanning only
+              dsh-client-* packages — every package declaring dsh.client can
+              carry locale modules; resolver failures must fail the build
+              instead of silently dropping a namespace.
+            - Tests: every behavior change needs a covering check in
+              check-client.mjs or verify-bundle.mjs. Flag changes that weaken
+              a CI gate (removed checks, continue-on-error, paths filters,
+              skipped release checks). tools/out and tools/mirror are
+              gitignored; do not commit them.
+            - Security: no secrets in files or logs, no network code in
+              client.js at runtime, no arbitrary code execution added to the
+              generated bundle.
+            - Git/release conventions: PRs target dev; release and main only
+              fast-forward from tested dev; never force-push or rewrite
+              main/release; the release tag is created by tools/release.mjs
+              after the dev merge.
+
+            Every finding is exactly one of two kinds. Label each one in your
+            comments as 必須處理 or 建議:
+            - 必須處理 (blocking): the PR must not merge until fixed. A
+              correctness or security bug; a runtime breakage; a weakened CI
+              gate; a broken repository convention; or changed behavior with
+              no test.
+            - 建議 (suggestion): wording, style, naming or an optional
+              improvement; merging without it causes no harm.
+            When unsure, ask whether merging as is would break something or
+            mislead the next person: if yes, it is 必須處理. An earlier
+            必須處理 finding that the diff does not show as fixed is still
+            必須處理.
+
+            Review process (re-reviews after a new push):
+            1. Run `gh pr view ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --comments`
+               first to read existing comments.
+            2. If an earlier review of yours exists, check which findings the
+               new commits fixed. Do not repeat feedback on fixed code and do
+               not re-post inline comments that are still open.
+            3. Update your previous top-level review comment instead of adding
+               a new one (`gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --edit-last`).
+               If that fails because there is no earlier comment of yours,
+               post a new one without `--edit-last`. Say which earlier findings
+               are now resolved and which are still open.
+            4. Do not write a top-level comment whose line starts with `#`
+               (use a bold line instead); Claude Code can reject a quoted
+               argument with a newline followed by `#`. Pass the comment text
+               directly in `--body "..."`, and if the command fails, fix the
+               text and retry before returning.
+
+            Note: The PR branch is already checked out in the current working
+            directory. Always name the PR number and repository in gh commands:
+            `gh pr diff ${{ github.event.pull_request.number }} --repo ${{ github.repository }}`,
+            `gh pr view ${{ github.event.pull_request.number }} --repo ${{ github.repository }}`,
+            `gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }}`.
+
+            Use `gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }}` for
+            top-level feedback.
+            Use `mcp__github_inline_comment__create_inline_comment` (with
+            `confirmed: true`) to highlight specific code issues.
+            Only post GitHub comments - don't submit review text as messages.
+          # Added: `--model` pins the reviewer to Sonnet. Without it the action
+          # uses its own default model. `--allowedTools` is unchanged from the
+          # team template.
+          claude_args: |
+            --model claude-sonnet-5-6
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      # The action reports only `is_error: true` and swallows the reason. The
+      # full result is written to a file, so print it when something fails —
+      # otherwise diagnosing an auth or quota problem is guesswork.
+      - name: Show the raw result when the review fails
+        if: failure()
+        run: cat "$RUNNER_TEMP/claude-execution-output.json" || echo 'no output file'
