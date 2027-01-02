@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Traditional Chinese interface",
-    "description": "Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese."
+    "description": "Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese. While zh-TW is active on Windows Desktop it also customizes the sidebar: New chat beside the account, the DeepSeek whale brand mark, a functional collapsed rail with the DeepSeek whale, and a right-side workspace picker."
   }
 }

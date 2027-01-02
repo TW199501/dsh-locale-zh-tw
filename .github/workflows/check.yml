@@ -31,6 +31,9 @@ jobs:
       - name: Client registration contract
         run: node tools/check-client.mjs
 
+      - name: Sidebar customization contract
+        run: node tools/check-sidebar-dock.mjs
+
       - name: Packed file set
         run: node tools/check-pack.mjs
 
