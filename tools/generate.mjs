@@ -54,6 +54,7 @@ const version = revision === 0 ? harness.version : `${harness.version}-${revisio
 const ENGINES_DSH = '>=0.4.0-rc.1 <0.5.0'
 
 const composerMenu = fs.readFileSync(path.join(here, 'parts/composer-menu.js'), 'utf8').trimEnd()
+const sidebarDock = fs.readFileSync(path.join(here, 'parts/sidebar-dock.js'), 'utf8').trimEnd()
 const metaPath = path.join(here, 'out/meta-zh-tw.json')
 const hostText = fs.existsSync(metaPath) ? JSON.parse(fs.readFileSync(metaPath, 'utf8')) : {}
 const s2tPath = path.join(here, 'out/s2t.json')
@@ -134,7 +135,7 @@ write('package.json', `${JSON.stringify({
   version,
   private: true,
   type: 'module',
-  description: `Traditional Chinese (Taiwan) interface language for DeepSeek Harness ${harness.version}.`,
+  description: `Traditional Chinese (Taiwan) interface language and Windows Desktop sidebar customization (while zh-TW is selected) for DeepSeek Harness ${harness.version}.`,
   license: 'MIT',
   engines: { dsh: ENGINES_DSH },
   exports: {
@@ -177,12 +178,19 @@ const clientSource = `/**
  * Simplified Chinese. RUNTIME_OPENCC supplies the same OpenCC cn→twp +
  * Taiwan-terms conversion for namespaces this pack does not own; explicit
  * zh-TW translations always win. The bundled converter is opencc-js v1.4.2.
+ *
+ * On Windows Desktop the pack also installs an optional sidebar layout
+ * customization while zh-TW is active: New chat moves beside the account,
+ * the expanded brand row keeps only the DeepSeek whale mark, a functional
+ * 56px rail remains when collapsed, and that rail has a right-side workspace
+ * picker. Other platforms and other active locales keep the shipped layout.
  */
 ${composerMenu}
+${sidebarDock}
 
 window.__ModuleLoader__.load({
   id: 'dsh-locale-zh-tw',
-  factory() {
+  factory(require) {
     const DICTIONARIES = ${JSON.stringify(dictionaries, null, 0)}
     const HOST_TEXT = ${JSON.stringify(hostText, null, 0)}
     const FALLBACK_PHRASES = ${JSON.stringify(fallback.phrases, null, 0)}
@@ -363,6 +371,23 @@ ${runtimeOpenCC.split('\n').map(line => `      ${line}`).join('\n')}
         // Electron menu roles, whose labels are English on macOS. Take over the
         // editable fields with a translated menu while this locale is active.
         ctx.effect(() => installComposerContextMenu(ctx, LOCALE_ID), 'zh-tw-locale: composer context menu')
+
+        // Windows Desktop only: bundle the sidebar layout customization with
+        // this pack. Wait for the UI slots and workspace service so the locale
+        // pack still works in surfaces that do not expose those services.
+        ctx.inject(['slots', 'uiWorkspace'], child => {
+          if (typeof require !== 'function') return
+          let React
+          let ReactDOM
+          try {
+            React = require('react')
+            ReactDOM = require('react-dom')
+          } catch (error) {
+            console.warn('zh-tw-locale: Windows sidebar customization could not load React:', error)
+            return
+          }
+          installSidebarDock(child, React, ReactDOM)
+        })
       },
     }
   },
@@ -383,26 +408,30 @@ write('THIRD_PARTY_NOTICES.md', [
   '',
   openccNotices,
   '',
+  '## DeepSeek whale artwork',
+  '',
+  'The optional Windows Desktop sidebar customization in the generated client.js embeds the DeepSeek whale path taken from the FishLogo component of @deepseek-ai/dsh-client-ui-primitives 0.4.0-rc.2 (MIT, Copyright (c) 2026 DeepSeek). DeepSeek and its marks belong to their respective owner. No Claude, Anthropic, OpenAI, or Codex artwork is bundled.',
+  '',
 ].join('\n'))
 
 write('locale/en.json', `${JSON.stringify({
   meta: {
     title: 'Traditional Chinese interface',
-    description: 'Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese.',
+    description: 'Adds 繁體中文（台灣） as an interface language. Pick it in Settings → General → Language; every screen, panel, and dialog switches immediately, with untranslated text falling back to Simplified Chinese. While zh-TW is active on Windows Desktop it also customizes the sidebar: New chat beside the account, the DeepSeek whale brand mark, a functional collapsed rail with the DeepSeek whale, and a right-side workspace picker.',
   },
 }, null, 2)}\n`)
 
 write('locale/zh.json', `${JSON.stringify({
   meta: {
     title: '繁体中文界面',
-    description: '把繁體中文（台灣）加入界面语言。在「设置 → 通用 → 语言」中选择后，所有界面、面板和对话框立即切换；未翻译的文字回退到简体中文。',
+    description: '把繁體中文（台灣）加入界面语言。在「设置 → 通用 → 语言」中选择后，所有界面、面板和对话框立即切换；未翻译的文字回退到简体中文。在 Windows 桌面版且 zh-TW 启用时还包含侧栏版面定制：新对话移到账号旁、DeepSeek 鲸鱼品牌图标、带 DeepSeek 鲸鱼的可操作收合侧栏，以及右侧工作区选择菜单。',
   },
 }, null, 2)}\n`)
 
 write('locale/zh-TW.json', `${JSON.stringify({
   meta: {
     title: '繁體中文介面',
-    description: '把繁體中文（台灣）加入介面語言。在「設定 → 一般 → 語言」中選擇後，所有畫面、面板與對話框立即切換；尚未翻譯的文字會回退到簡體中文，再回退到英文。',
+    description: '把繁體中文（台灣）加入介面語言。在「設定 → 一般 → 語言」中選擇後，所有畫面、面板與對話框立即切換；尚未翻譯的文字會回退到簡體中文，再回退到英文。Windows 桌面版且 zh-TW 啟用時另含側欄版面客製：新對話移到帳號旁、DeepSeek 鯨魚品牌圖示、可操作的鯨魚收合側欄，以及右側工作區選單。',
   },
 }, null, 2)}\n`)
 

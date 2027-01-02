@@ -47,9 +47,11 @@ CI（`.github/workflows/check.yml`）也會跑 `node --check`、`verify-bundle.m
 | `convert.mjs` | 詞條與套件文字都走 `lib/terminology.mjs` 的 OpenCC `cn→twp` ＋ `OVERRIDES`（台灣用語表）；報表會列出殘留的大陸用語 |
 | `generate.mjs` | 輸出語言包；版本號取自 `out/dsh-version.json`（跟隨 DSH，`--bump-revision` 加上修訂號），只保留與簡體不同的詞條（其餘靠 `zh` 後備），`EXACT` 放無法用字串規則表達的人工修正；另以 esbuild 打包 OpenCC cn→twp runtime 與第三方授權檔 |
 | `check-client.mjs` | 在 Node 樁環境呼叫 `apply(ctx)`，驗證語言註冊、命名空間數量、無重複、無空值、`resolveText` 包裝、第三方外掛缺 `zh-TW` 時的通用回退與明示譯文優先（含離開時還原） |
+| `check-sidebar-dock.mjs` | 載入生成的 `client.js`，驗證 slots／uiWorkspace 掛載路徑、zh-TW 啟用與切換 dispose、DeepSeek 鯨魚品牌覆寫、新對話動作、工作區選單（載入／空清單／選取／鍵盤／失焦關閉）、portal 重掛、非 Windows 不註冊與 React 載入失敗警告 |
 | `lib/terminology.mjs` | 共用的簡→繁轉換器、台灣用語表與執行期 fallback 詞表，`convert.mjs` 引用 |
 | `out/s2t.json`（產生物） | 執行期 fallback 對照表：台灣用語片語＋單字轉換，`generate.mjs` 內嵌進 `client.js` |
 | `parts/composer-menu.js` | 輸入框右鍵選單的繁中實作（Electron 原生選單在 macOS 標籤固定英文）；`generate.mjs` 會把它內嵌進 `client.js` |
+| `parts/sidebar-dock.js` | Windows 桌面版且 zh-TW 啟用時的側欄客製（DeepSeek 鯨魚品牌列、可操作精簡 rail、工作區右側選單、帳號旁新對話）；`generate.mjs` 會把它內嵌進 `client.js`，只在 DSH 提供側欄服務且具 Windows 標題列時安裝，切到其他語言會 dispose |
 | `verify-bundle.mjs` | 靜態檢查 manifest 與 patch 的接線、locale metadata、icon 限制、字典與套件文字（`HOST_TEXT`）的形狀與佔位符 |
 | `release.mjs` | 發佈輔助：驗證後建立 `v<package.json 版本>`（版本＝產生當時的 DSH 版本）；`--check` 供 CI 驗證 tag 與版本一致 |
 

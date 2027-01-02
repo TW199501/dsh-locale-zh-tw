@@ -116,7 +116,7 @@ if (exists('icon.svg')) {
 // --- client half --------------------------------------------------------------
 if (exists('client.js')) {
   const client = read('client.js')
-  const loadedId = /id:\s*'([^']+)'/u.exec(client)?.[1]
+  const loadedId = /window\.__ModuleLoader__\.load\(\{\s*id:\s*'([^']+)'/u.exec(client)?.[1]
   if (!loadedId) fail("client.js: no __ModuleLoader__.load({ id }) found")
   else if (manifest?.name && loadedId !== manifest.name) {
     fail(`client.js: module id ${loadedId} must equal the package name ${manifest.name}`)

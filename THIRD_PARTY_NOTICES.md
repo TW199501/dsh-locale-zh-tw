@@ -218,3 +218,7 @@ A copy of the Apache License, Version 2.0 is reproduced below.
 
    END OF TERMS AND CONDITIONS
 ```
+
+## DeepSeek whale artwork
+
+The optional Windows Desktop sidebar customization in the generated client.js embeds the DeepSeek whale path taken from the FishLogo component of @deepseek-ai/dsh-client-ui-primitives 0.4.0-rc.2 (MIT, Copyright (c) 2026 DeepSeek). DeepSeek and its marks belong to their respective owner. No Claude, Anthropic, OpenAI, or Codex artwork is bundled.

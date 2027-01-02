@@ -188,7 +188,7 @@ for (const pkg of packages) {
       problems.push([rel, 'bundle', String(error).slice(0, 240)])
       continue
     }
-    const temp = path.join(outDir, rel.replaceAll('/', '__').replace(/\.tsx?$/, '.mjs'))
+    const temp = path.join(outDir, rel.split(path.sep).join('__').replace(/\.tsx?$/, '.mjs'))
     fs.writeFileSync(temp, code)
     let mod
     try {
